@@ -1,18 +1,23 @@
-import { BookOpenCheck, Coins } from 'lucide-react';
+import { BookOpenCheck, Cloud, CloudOff, Coins, Loader2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../store/AppContext';
+import { AuthModal } from '../auth/AuthModal';
 import { AddSubjectModal } from '../dashboard/Modals';
 import { MobileTabBar } from './MobileTabBar';
 import { Sidebar } from './Sidebar';
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { data, toasts, dismissToast } = useApp();
+  const { data, toasts, dismissToast, user, syncStatus } = useApp();
   const [addSubjectOpen, setAddSubjectOpen] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
 
   return (
     <div className="flex min-h-dvh w-full bg-slate-50 text-slate-900">
-      <Sidebar onOpenAddSubject={() => setAddSubjectOpen(true)} />
+      <Sidebar
+        onOpenAddSubject={() => setAddSubjectOpen(true)}
+        onOpenAuth={() => setAuthModalOpen(true)}
+      />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Mobile Top Bar */}
@@ -23,13 +28,40 @@ export function AppShell({ children }: { children: ReactNode }) {
             </div>
             <span className="text-sm font-bold text-slate-900">공부방</span>
           </Link>
-          <Link
-            to="/room"
-            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700"
-          >
-            <Coins className="h-3.5 w-3.5 text-amber-500" />
-            {data.economy.coins.toLocaleString()} C
-          </Link>
+          <div className="flex items-center gap-2">
+            {user ? (
+              <Link
+                to="/settings"
+                title={user.email ?? '클라우드 동기화됨'}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
+              >
+                {syncStatus === 'syncing' ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : syncStatus === 'error' ? (
+                  <CloudOff className="h-3.5 w-3.5 text-rose-500" />
+                ) : (
+                  <Cloud className="h-3.5 w-3.5" />
+                )}
+                <span>{syncStatus === 'syncing' ? '동기화' : '클라우드'}</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700"
+              >
+                <Cloud className="h-3.5 w-3.5 text-slate-500" />
+                로그인
+              </button>
+            )}
+            <Link
+              to="/room"
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-700"
+            >
+              <Coins className="h-3.5 w-3.5 text-amber-500" />
+              {data.economy.coins.toLocaleString()} C
+            </Link>
+          </div>
         </header>
 
         {/* Page Content */}
@@ -64,6 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         open={addSubjectOpen}
         onClose={() => setAddSubjectOpen(false)}
       />
+      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }

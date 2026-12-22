@@ -1,9 +1,11 @@
+import type { User } from '@supabase/supabase-js';
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -20,7 +22,8 @@ import type {
   SubjectConfig,
 } from '../core/types';
 import { triggerHaptic } from '../lib/native';
-import { studyRepository } from '../lib/repository';
+import { cloudRepository, studyRepository } from '../lib/repository';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { getFurnitureById } from '../room/furnitureCatalog';
 import { getHouseTier, getNextHouseTier } from '../room/houseTiers';
 import { BLOCK_TYPE_REGISTRY } from '../subjects/registry';
@@ -60,10 +63,50 @@ interface SaveNoteInput {
   content: string;
 }
 
+export type CloudSyncStatus = 'local' | 'syncing' | 'synced' | 'error';
+
+export interface AuthActionResult {
+  error?: string;
+  needsEmailConfirmation?: boolean;
+}
+
+function mapAuthError(message: string): string {
+  const lower = message.toLowerCase();
+  if (lower.includes('invalid login credentials')) {
+    return '이메일 또는 비밀번호가 올바르지 않습니다.';
+  }
+  if (lower.includes('email not confirmed')) {
+    return '이메일 인증이 필요합니다. 메일함의 인증 링크를 먼저 눌러 주세요.';
+  }
+  if (lower.includes('user already registered')) {
+    return '이미 가입된 이메일입니다. 로그인 탭을 이용해 주세요.';
+  }
+  if (lower.includes('password should be at least')) {
+    return '비밀번호는 6자 이상이어야 합니다.';
+  }
+  if (lower.includes('rate limit')) {
+    return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
+  }
+  return message;
+}
+
 interface AppContextValue {
   data: StudyAppData;
   toasts: ToastNotice[];
   dismissToast: (id: number) => void;
+  // Auth & Cloud Sync
+  user: User | null;
+  authLoading: boolean;
+  isCloudConfigured: boolean;
+  syncStatus: CloudSyncStatus;
+  lastSyncedAt: string | null;
+  syncError: string | null;
+  signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
+  signUpWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
+  sendMagicLink: (email: string) => Promise<AuthActionResult>;
+  signOut: () => Promise<void>;
+  syncNow: () => Promise<void>;
+  pullFromCloud: () => Promise<void>;
   // Subject & Block management
   addSubject: (input: AddSubjectInput) => SubjectConfig;
   addBlockToSubject: (input: AddBlockInput) => string | null;
@@ -102,9 +145,18 @@ function slugifyId(text: string, fallbackPrefix: string): string {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<StudyAppData>(() => studyRepository.load());
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
+  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('local');
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const dataRef = useRef<StudyAppData>(data);
+  const isHydratingCloudRef = useRef<boolean>(false);
+  const hydratedUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    studyRepository.save(data);
+    dataRef.current = data;
   }, [data]);
 
   const pushToast = useCallback(
@@ -121,6 +173,216 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const dismissToast = useCallback((id: number) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
+
+  const hydrateUserFromCloud = useCallback(
+    async (nextUser: User, showToast: boolean) => {
+      setSyncStatus('syncing');
+      setSyncError(null);
+      try {
+        const remote = await cloudRepository.fetchCloudState(nextUser.id);
+        if (remote) {
+          isHydratingCloudRef.current = true;
+          setData(remote.data);
+          studyRepository.save(remote.data);
+          setLastSyncedAt(remote.updatedAt);
+          setSyncStatus('synced');
+          if (showToast) {
+            pushToast('클라우드 학습 데이터를 불러왔습니다.');
+          }
+        } else {
+          const saved = await cloudRepository.saveCloudState(
+            nextUser.id,
+            dataRef.current
+          );
+          setLastSyncedAt(saved.updatedAt);
+          setSyncStatus('synced');
+          if (showToast) {
+            pushToast('현재 학습 데이터를 클라우드에 백업했습니다.');
+          }
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : '클라우드 동기화에 실패했습니다.';
+        setSyncStatus('error');
+        setSyncError(message);
+        pushToast(message, 'warning');
+      }
+    },
+    [pushToast]
+  );
+
+  // Listen to Supabase Auth session lifecycle
+  useEffect(() => {
+    if (!supabase) {
+      return;
+    }
+
+    let active = true;
+
+    const handleSessionUser = (sessionUser: User | null, showToast: boolean) => {
+      if (!active) return;
+      setUser(sessionUser);
+
+      if (!sessionUser) {
+        hydratedUserIdRef.current = null;
+        setSyncStatus('local');
+        setLastSyncedAt(null);
+        setSyncError(null);
+        return;
+      }
+
+      if (hydratedUserIdRef.current !== sessionUser.id) {
+        hydratedUserIdRef.current = sessionUser.id;
+        void hydrateUserFromCloud(sessionUser, showToast);
+      }
+    };
+
+    void supabase.auth.getSession().then(({ data: sessionData }) => {
+      if (!active) return;
+      handleSessionUser(sessionData.session?.user ?? null, false);
+      setAuthLoading(false);
+    });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (!active) return;
+        const showToast = event === 'SIGNED_IN';
+        handleSessionUser(session?.user ?? null, showToast);
+        setAuthLoading(false);
+      }
+    );
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, [hydrateUserFromCloud]);
+
+  // Persist to LocalStorage immediately & debounce cloud sync when authenticated
+  useEffect(() => {
+    studyRepository.save(data);
+
+    if (!supabase || !user) return;
+    if (hydratedUserIdRef.current !== user.id) return;
+
+    if (isHydratingCloudRef.current) {
+      isHydratingCloudRef.current = false;
+      return;
+    }
+
+    setSyncStatus('syncing');
+    setSyncError(null);
+
+    const timer = window.setTimeout(() => {
+      void cloudRepository
+        .saveCloudState(user.id, data)
+        .then((saved) => {
+          setLastSyncedAt(saved.updatedAt);
+          setSyncStatus('synced');
+          setSyncError(null);
+        })
+        .catch((err) => {
+          const message =
+            err instanceof Error ? err.message : '클라우드 저장에 실패했습니다.';
+          setSyncStatus('error');
+          setSyncError(message);
+        });
+    }, 800);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [data, user]);
+
+  const signInWithPassword = useCallback(
+    async (email: string, password: string): Promise<AuthActionResult> => {
+      if (!supabase) {
+        return { error: 'Supabase가 설정되지 않았습니다.' };
+      }
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+      if (error) {
+        return { error: mapAuthError(error.message) };
+      }
+      pushToast('로그인되었습니다. 클라우드와 동기화합니다.');
+      return {};
+    },
+    [pushToast]
+  );
+
+  const signUpWithPassword = useCallback(
+    async (email: string, password: string): Promise<AuthActionResult> => {
+      if (!supabase) {
+        return { error: 'Supabase가 설정되지 않았습니다.' };
+      }
+      const { data: signUpData, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          emailRedirectTo: window.location.origin,
+        },
+      });
+      if (error) {
+        return { error: mapAuthError(error.message) };
+      }
+      if (!signUpData.session) {
+        return { needsEmailConfirmation: true };
+      }
+      pushToast('회원가입 및 로그인이 완료되었습니다!');
+      return {};
+    },
+    [pushToast]
+  );
+
+  const sendMagicLink = useCallback(
+    async (email: string): Promise<AuthActionResult> => {
+      if (!supabase) {
+        return { error: 'Supabase가 설정되지 않았습니다.' };
+      }
+      const { error } = await supabase.auth.signInWithOtp({
+        email,
+        options: {
+          emailRedirectTo: window.location.origin,
+        },
+      });
+      if (error) {
+        return { error: mapAuthError(error.message) };
+      }
+      return {};
+    },
+    []
+  );
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    pushToast('로그아웃되었습니다. 로컬 모드로 전환합니다.');
+  }, [pushToast]);
+
+  const syncNow = useCallback(async () => {
+    if (!supabase || !user) return;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const saved = await cloudRepository.saveCloudState(user.id, dataRef.current);
+      setLastSyncedAt(saved.updatedAt);
+      setSyncStatus('synced');
+      pushToast('클라우드에 최신 상태를 저장했습니다.');
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : '클라우드 저장에 실패했습니다.';
+      setSyncStatus('error');
+      setSyncError(message);
+      pushToast(message, 'warning');
+    }
+  }, [user, pushToast]);
+
+  const pullFromCloud = useCallback(async () => {
+    if (!supabase || !user) return;
+    await hydrateUserFromCloud(user, true);
+  }, [user, hydrateUserFromCloud]);
 
   const addSubject = useCallback(
     (input: AddSubjectInput): SubjectConfig => {
@@ -523,6 +785,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
       data,
       toasts,
       dismissToast,
+      user,
+      authLoading,
+      isCloudConfigured: isSupabaseConfigured,
+      syncStatus,
+      lastSyncedAt,
+      syncError,
+      signInWithPassword,
+      signUpWithPassword,
+      sendMagicLink,
+      signOut,
+      syncNow,
+      pullFromCloud,
       addSubject,
       addBlockToSubject,
       addFlashcard,
@@ -543,6 +817,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
       data,
       toasts,
       dismissToast,
+      user,
+      authLoading,
+      syncStatus,
+      lastSyncedAt,
+      syncError,
+      signInWithPassword,
+      signUpWithPassword,
+      sendMagicLink,
+      signOut,
+      syncNow,
+      pullFromCloud,
       addSubject,
       addBlockToSubject,
       addFlashcard,

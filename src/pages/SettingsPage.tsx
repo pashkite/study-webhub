@@ -1,22 +1,172 @@
-import { RotateCcw, Smartphone } from 'lucide-react';
+import {
+  Cloud,
+  CloudDownload,
+  CloudOff,
+  CloudUpload,
+  Loader2,
+  LogIn,
+  LogOut,
+  RotateCcw,
+  Smartphone,
+} from 'lucide-react';
 import { useState } from 'react';
+import { AuthModal } from '../components/auth/AuthModal';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
 import { useApp } from '../store/AppContext';
 
+function formatSyncTime(iso: string | null): string {
+  if (!iso) return '아직 없음';
+  try {
+    return new Intl.DateTimeFormat('ko-KR', {
+      month: 'numeric',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
 export function SettingsPage() {
-  const { data, updateProfile, resetAllData } = useApp();
-  const [name, setName] = useState(data.profile.name);
+  const {
+    data,
+    updateProfile,
+    resetAllData,
+    user,
+    authLoading,
+    isCloudConfigured,
+    syncStatus,
+    lastSyncedAt,
+    syncError,
+    signOut,
+    syncNow,
+    pullFromCloud,
+  } = useApp();
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
   const platform = getRuntimePlatform();
   const native = isNativePlatform();
+  const displayName = draftName ?? data.profile.name;
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-slate-900">설정</h1>
         <p className="mt-0.5 text-xs text-slate-500">
-          학습 환경과 로컬 저장소 데이터를 관리합니다.
+          학습 환경, 클라우드 동기화 계정 및 저장소 데이터를 관리합니다.
         </p>
       </div>
+
+      {/* Cloud Sync & Account */}
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {user ? (
+              syncStatus === 'error' ? (
+                <CloudOff className="h-4 w-4 text-rose-500" />
+              ) : (
+                <Cloud className="h-4 w-4 text-emerald-600" />
+              )
+            ) : (
+              <Cloud className="h-4 w-4 text-slate-400" />
+            )}
+            <h2 className="text-sm font-bold text-slate-900">
+              클라우드 계정 및 동기화
+            </h2>
+          </div>
+          {user && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                syncStatus === 'syncing'
+                  ? 'bg-blue-50 text-blue-700'
+                  : syncStatus === 'error'
+                    ? 'bg-rose-50 text-rose-700'
+                    : 'bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              {syncStatus === 'syncing' && (
+                <Loader2 className="h-3 w-3 animate-spin" />
+              )}
+              {syncStatus === 'syncing'
+                ? '동기화 중'
+                : syncStatus === 'error'
+                  ? '동기화 오류'
+                  : '동기화됨'}
+            </span>
+          )}
+        </div>
+
+        {authLoading ? (
+          <div className="flex items-center gap-2 text-xs text-slate-500">
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            로그인 상태 확인 중…
+          </div>
+        ) : user ? (
+          <div className="space-y-3">
+            <div className="rounded-xl bg-slate-50 p-3 text-xs">
+              <p className="text-slate-400">로그인된 계정</p>
+              <p className="mt-0.5 font-semibold text-slate-800">{user.email}</p>
+              <p className="mt-1 text-[11px] text-slate-500">
+                마지막 동기화: {formatSyncTime(lastSyncedAt)}
+              </p>
+              {syncError && (
+                <p className="mt-1.5 text-[11px] font-medium text-rose-600">
+                  {syncError}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void syncNow()}
+                disabled={syncStatus === 'syncing'}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              >
+                <CloudUpload className="h-3.5 w-3.5" />
+                지금 클라우드에 저장
+              </button>
+              <button
+                type="button"
+                onClick={() => void pullFromCloud()}
+                disabled={syncStatus === 'syncing'}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50"
+              >
+                <CloudDownload className="h-3.5 w-3.5" />
+                클라우드에서 불러오기
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                로그아웃
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs leading-relaxed text-slate-600">
+              {isCloudConfigured
+                ? '로그인하면 Supabase 클라우드에 학습 기록·노트·코인·도트 방이 자동 저장되어 PC와 모바일에서 이어서 학습할 수 있습니다.'
+                : 'Supabase 환경변수가 설정되지 않아 현재는 이 브라우저의 로컬 저장소만 사용합니다.'}
+            </p>
+            {isCloudConfigured && (
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                로그인 / 회원가입
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
       {/* Profile & Learning Preferences */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
@@ -29,14 +179,17 @@ export function SettingsPage() {
             </label>
             <input
               type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
+              value={displayName}
+              onChange={(e) => setDraftName(e.target.value)}
               className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
             />
           </div>
           <button
             type="button"
-            onClick={() => updateProfile({ name: name.trim() || '김학습' })}
+            onClick={() => {
+              updateProfile({ name: displayName.trim() || '김학습' });
+              setDraftName(null);
+            }}
             className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-900"
           >
             저장
@@ -71,7 +224,7 @@ export function SettingsPage() {
             런타임 및 저장소 상태
           </h2>
         </div>
-        <dl className="grid grid-cols-2 gap-3 text-xs">
+        <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="text-slate-400">실행 플랫폼</dt>
             <dd className="mt-1 font-semibold text-slate-800">
@@ -81,7 +234,11 @@ export function SettingsPage() {
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="text-slate-400">저장소 어댑터</dt>
             <dd className="mt-1 font-semibold text-slate-800">
-              LocalStorageRepository (Supabase 전환 준비됨)
+              {user
+                ? 'SupabaseRepository + LocalStorage 캐시'
+                : isCloudConfigured
+                  ? 'LocalStorageRepository (로그인 시 Supabase 자동 동기화)'
+                  : 'LocalStorageRepository (로컬 전용)'}
             </dd>
           </div>
         </dl>
@@ -104,6 +261,8 @@ export function SettingsPage() {
           초기화
         </button>
       </section>
+
+      <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );
 }

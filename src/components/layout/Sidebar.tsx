@@ -1,8 +1,12 @@
 import {
   BarChart3,
   BookOpenCheck,
+  Cloud,
+  CloudOff,
   Home,
   House,
+  Loader2,
+  LogIn,
   Plus,
   Settings,
   User,
@@ -14,10 +18,11 @@ import { getBlockRoute } from '../../subjects/registry';
 
 interface SidebarProps {
   onOpenAddSubject: () => void;
+  onOpenAuth: () => void;
 }
 
-export function Sidebar({ onOpenAddSubject }: SidebarProps) {
-  const { data } = useApp();
+export function Sidebar({ onOpenAddSubject, onOpenAuth }: SidebarProps) {
+  const { data, user, syncStatus, isCloudConfigured } = useApp();
   const location = useLocation();
   const tier = getHouseTier(data.room.tierId);
 
@@ -135,18 +140,51 @@ export function Sidebar({ onOpenAddSubject }: SidebarProps) {
         </div>
       </nav>
 
-      {/* Bottom Profile Card */}
-      <div className="border-t border-slate-100 p-3">
+      {/* Bottom Profile & Cloud Sync Card */}
+      <div className="space-y-2 border-t border-slate-100 p-3">
         <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200">
+          <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-slate-500 ring-1 ring-slate-200">
             <User className="h-3.5 w-3.5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-semibold text-slate-800">
               {data.profile.name} ({tier.levelLabel})
             </p>
+            <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-slate-500">
+              {user ? (
+                syncStatus === 'syncing' ? (
+                  <>
+                    <Loader2 className="h-3 w-3 shrink-0 animate-spin text-blue-500" />
+                    <span>클라우드 동기화 중…</span>
+                  </>
+                ) : syncStatus === 'error' ? (
+                  <>
+                    <CloudOff className="h-3 w-3 shrink-0 text-rose-500" />
+                    <span className="text-rose-600">동기화 오류</span>
+                  </>
+                ) : (
+                  <>
+                    <Cloud className="h-3 w-3 shrink-0 text-emerald-500" />
+                    <span className="truncate">{user.email}</span>
+                  </>
+                )
+              ) : (
+                <span>로컬 저장 모드</span>
+              )}
+            </p>
           </div>
         </div>
+
+        {!user && isCloudConfigured && (
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-800"
+          >
+            <LogIn className="h-3.5 w-3.5" />
+            클라우드 동기화 로그인
+          </button>
+        )}
       </div>
     </aside>
   );
