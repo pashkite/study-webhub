@@ -15,6 +15,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AuthModal } from '../components/auth/AuthModal';
 import { DeleteAccountModal } from '../components/auth/DeleteAccountModal';
+import { BackupSection } from '../components/settings/BackupSection';
 import { isPrivacyPolicyReady } from '../lib/privacyConfig';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
 import { useApp } from '../store/AppContext';
@@ -272,6 +273,8 @@ export function SettingsPage() {
           </div>
         </dl>
       </section>
+
+      <BackupSection />
 
       {/* Reset Data */}
       <section className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50/40 p-5">

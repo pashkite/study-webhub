@@ -97,7 +97,7 @@ export function ModalDialog({
                 {title}
               </h1>
               {description && (
-                <p id={descId} className="mt-1 text-xs text-slate-500">
+                <p id={descId} className="mt-1 text-xs leading-relaxed whitespace-pre-line text-slate-500">
                   {description}
                 </p>
               )}
