@@ -36,7 +36,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
   const [online, setOnline] = useState(navigator.onLine);
-  const [update, setUpdate] = useState(false);
+  const [update, setUpdate] = useState(
+    () => document.documentElement.dataset.updateReady === 'true'
+  );
   useEffect(() => {
     const network = () => setOnline(navigator.onLine);
     const ready = () => setUpdate(true);

@@ -22,7 +22,7 @@ import {
   getHouseTier,
   getNextHouseTier,
 } from '../room/houseTiers';
-import { countOwned, countPlaced } from '../room/layout';
+import { countOwned, countPlaced, findFreeSpot } from '../room/layout';
 import {
   DEFAULT_STYLE_ID,
   getStylesOfKind,
@@ -95,8 +95,13 @@ export function RoomPage() {
   const selected = room.placed.find((p) => p.instanceId === selectedId);
   const selectedItem = selected && getFurnitureById(selected.furnitureId);
 
+  const [previewId, preview] = useState('');
+  const spot = previewId
+    ? findFreeSpot(previewId, 'preview', room.placed, tier)
+    : null;
   const displayedRoom = {
     ...room,
+    placed: spot ? [...room.placed, spot] : room.placed,
     ...(previewStyle?.kind === 'wall' && { wallStyleId: previewStyle.id }),
     ...(previewStyle?.kind === 'floor' && { floorStyleId: previewStyle.id }),
   };
@@ -117,6 +122,7 @@ export function RoomPage() {
   };
 
   const changeTab = (nextTab: RoomTab) => {
+    preview('');
     setTab(nextTab);
     setSelectedId(null);
     setPreviewStyle(null);
@@ -167,15 +173,28 @@ export function RoomPage() {
           className="scroll-mt-16 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 lg:col-span-7"
         >
           <div className="rounded-xl bg-gradient-to-b from-[#EEF2FA] to-[#E1E7F3] px-2 py-3 sm:p-5">
+            {previewId && (
+              <p className="text-sm">
+                {getFurnitureById(previewId)?.name} ·{' '}
+                {spot ? '배치 미리보기' : '빈자리가 없어 구매 시 보관됩니다.'}{' '}
+                <button className="underline" onClick={() => preview('')}>
+                  미리보기 닫기
+                </button>
+              </p>
+            )}
             <IsometricRoom
               room={displayedRoom}
               maxWidth={620}
-              editor={{
-                selectedId,
-                onSelect: setSelectedId,
-                onMove: moveFurniture,
-                onRotate: rotateFurniture,
-              }}
+              editor={
+                previewId
+                  ? undefined
+                  : {
+                      selectedId,
+                      onSelect: setSelectedId,
+                      onMove: moveFurniture,
+                      onRotate: rotateFurniture,
+                    }
+              }
             />
           </div>
 
@@ -414,6 +433,18 @@ export function RoomPage() {
                         <p className="mt-0.5 mb-2.5 flex-1 text-[11px] leading-snug text-slate-500">
                           {item.description}
                         </p>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            preview(item.id);
+                            canvasRef.current?.scrollIntoView({
+                              block: 'nearest',
+                            });
+                          }}
+                          className="py-2 text-xs"
+                        >
+                          배치 미리보기
+                        </button>
                         <button
                           type="button"
                           disabled={economy.coins < item.price}

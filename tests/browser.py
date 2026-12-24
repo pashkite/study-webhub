@@ -112,8 +112,17 @@ with sync_playwright() as playwright:
     click("백업으로 바꾸기")
     assert state()["economy"]["coins"]==500
     page.get_by_text("자동 백업 복구").first.wait_for()
+    page.get_by_text("자동 백업 복구").first.click()
+    page.get_by_text("자동 백업 복구").nth(1).wait_for()
+    assert state()["economy"]["coins"]==80
+    page.get_by_text("자동 백업 복구").first.click()
+    page.get_by_text("자동 백업 복구").nth(2).wait_for()
+    assert state()["economy"]["coins"]==500
     go("/room")
     click("상점")
+    page.get_by_text("배치 미리보기",exact=True).first.click()
+    click("미리보기 닫기")
+    assert not state()["room"]["placed"]
     page.get_by_label("원목 의자 150 C에 구매").click()
     assert state()["economy"]["coins"]==350 and state()["room"]["placed"]
     click("보관하기")

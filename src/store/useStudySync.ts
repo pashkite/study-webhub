@@ -132,9 +132,11 @@ export function useStudySync(
   }, [setData, redo]);
   const restoreData = useCallback(
     async (data: StudyAppData) => {
+      await queueRef.current;
       const before = cacheRef.current;
       if (before.data !== cache.data) throw new Error();
-      if (restoring.current) throw new Error();
+      if (restoring.current || before.ownerId !== userIdRef.current)
+        throw new Error();
       const next = {
         ...before,
         data: { ...data, modified: new Date().toISOString() },
@@ -142,7 +144,9 @@ export function useStudySync(
       };
       restoring.current = true;
       try {
-        await durable.save(next, before.data);
+        const save = durable.save(next, before.data);
+        queueRef.current = save.catch(() => {});
+        await save;
       } finally {
         restoring.current = false;
       }
@@ -209,6 +213,33 @@ export function useStudySync(
       version: string,
       snapshot?: StudyAppData
     ) => {
+      if (snapshot) {
+        const before = cacheRef.current;
+        const session = generation.current;
+        const next = {
+          ownerId: userId,
+          data,
+          dirty: false,
+          baseVersion: version,
+        };
+        restoring.current = true;
+        try {
+          await durable.save(next, snapshot);
+        } finally {
+          restoring.current = false;
+        }
+        if (session !== generation.current || cacheRef.current !== before)
+          return;
+        failed.current = false;
+        unsaved.current.delete(userId);
+        setLocalError('');
+        allowUndo(false);
+        previous.current = null;
+        cacheRef.current = next;
+        setCache(next);
+        markSynced(version);
+        return;
+      }
       allowUndo(false);
       previous.current = null;
       const session = generation.current;
@@ -603,7 +634,7 @@ export function useStudySync(
       !(await requestConfirm({
         title: '클라우드 데이터를 불러올까요?',
         message:
-          '이 기기에서 아직 저장되지 않은 변경은 사라지며 되돌릴 수 없습니다.',
+          '기기 기록을 클라우드 기록으로 바꿉니다. 동기화 전 변경은 자동 백업합니다.',
         confirmLabel: '불러오기',
       }))
     ) {
@@ -612,7 +643,7 @@ export function useStudySync(
     await enqueue(id, async () => {
       const remote = await cloudRepository.fetchCloudState(id);
       if (userIdRef.current !== id) return;
-      if (before !== cacheRef.current)
+      if (before !== cacheRef.current || restoring.current)
         throw new Error('기기 기록이 바뀌어 불러오기를 중단했습니다.');
       if (!remote) throw new Error('클라우드에 저장된 데이터가 없습니다.');
       await adoptRemote(
@@ -621,7 +652,8 @@ export function useStudySync(
         remote.updatedAt,
         before.dirty || failed.current ? before.data : undefined
       );
-      if (!failed.current) pushToast('클라우드 학습 데이터를 불러왔습니다.');
+      if (userIdRef.current === id && !failed.current)
+        pushToast('클라우드 학습 데이터를 불러왔습니다.');
     });
   }, [adoptRemote, enqueue, pushToast, requestConfirm]);
 

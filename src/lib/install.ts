@@ -73,8 +73,10 @@ export function registerServiceWorker(): void {
     navigator.serviceWorker
       .register('/sw.js')
       .then((reg) => {
-        const notifyUpdate = () =>
+        const notifyUpdate = () => {
+          document.documentElement.dataset.updateReady = 'true';
           window.dispatchEvent(new Event('update-ready'));
+        };
         if (reg.waiting) notifyUpdate();
         reg.addEventListener('updatefound', () => {
           const worker = reg.installing;

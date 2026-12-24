@@ -103,6 +103,7 @@ export function BackupSection() {
           key={h.date}
           className={BUTTON_CLASS}
           onClick={async () => {
+            setErrorMessage(null);
             if (!confirm('현재 기록을 이 자동 백업으로 바꿀까요?')) return;
             try {
               const backup = await readBackup(
@@ -132,37 +133,6 @@ export function BackupSection() {
           role="alert"
           className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
         >
-          {history.map((h) => (
-            <button
-              key={h.date}
-              className={BUTTON_CLASS}
-              onClick={async () => {
-                if (!confirm('현재 기록을 이 자동 백업으로 바꿀까요?')) return;
-                try {
-                  const backup = await readBackup(
-                    new File(
-                      [
-                        JSON.stringify({
-                          app: 'study-webhub',
-                          version: 2,
-                          exportedAt: h.date,
-                          data: h.data,
-                        }),
-                      ],
-                      'backup.json'
-                    )
-                  );
-                  await restoreData(backup.data);
-                } catch {
-                  setErrorMessage(
-                    '복구 실패 · 저장 공간 및 파일을 확인하세요.'
-                  );
-                }
-              }}
-            >
-              자동 백업 복구 · {new Date(h.date).toLocaleString()}
-            </button>
-          ))}
           {errorMessage}
         </p>
       )}

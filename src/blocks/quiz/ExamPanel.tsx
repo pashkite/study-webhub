@@ -10,6 +10,7 @@ export function ExamPanel({ questions }: { questions: QuizQuestion[] }) {
   const [filter, set] = useState('오답');
   const [search, find] = useState('');
   const [sort, order] = useState(false);
+  const [limit, show] = useState(100);
   const wrong = mistakes(data.progress?.answers ?? []);
   const list = questions
     .filter((q) => {
@@ -108,7 +109,7 @@ export function ExamPanel({ questions }: { questions: QuizQuestion[] }) {
       {!list.length && (
         <p>해당 기록이 없습니다. 연속 두 번 맞히면 숙달로 이동합니다.</p>
       )}
-      {list.map((q) => {
+      {list.slice(0, limit).map((q) => {
         const m = wrong.get(q.id)!;
         return (
           <p key={q.id}>
@@ -117,6 +118,9 @@ export function ExamPanel({ questions }: { questions: QuizQuestion[] }) {
           </p>
         );
       })}
+      {list.length > limit && (
+        <button onClick={() => show(limit + 100)}>오답 100개 더 보기</button>
+      )}
     </details>
   );
 }
