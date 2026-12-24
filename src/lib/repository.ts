@@ -29,9 +29,9 @@ export interface KeyValueStorage {
 }
 
 const STORAGE_KEY = 'study-webhub:v1:state';
-const ACTIVE_USER_KEY = 'study-webhub:v1:active-user';
 
-function stateKey(ownerId: string | null): string {
+
+export function stateKey(ownerId: string | null): string {
   return ownerId ? `${STORAGE_KEY}:user:${ownerId}` : STORAGE_KEY;
 }
 
@@ -59,6 +59,7 @@ export function normalizeStudyAppData(raw: unknown): StudyAppData {
   const parsed = raw as Partial<StudyAppData>;
 
   return {
+    modified:parsed.modified,
     // 과목을 모두 지운 상태도 그대로 유지합니다.
     subjects: Array.isArray(parsed.subjects)
       ? parsed.subjects
@@ -107,16 +108,8 @@ export class LocalStorageRepository {
     this.storage = storage;
   }
 
-  /** 마지막으로 사용하던 캐시(로그인 계정 또는 로컬 모드)를 불러옵니다. */
-  loadActive(): LocalStudyCache {
-    let activeUserId: string | null = null;
-    try {
-      activeUserId = this.storage?.getItem(ACTIVE_USER_KEY) ?? null;
-    } catch {
-      // Fall back to the guest cache
-    }
-    return (activeUserId && this.load(activeUserId)) || this.loadGuest();
-  }
+  private seen = new Map<string,string|null>();
+  loadActive(){return this.loadGuest()}
 
   loadGuest(): LocalStudyCache {
     return (
@@ -133,11 +126,14 @@ export class LocalStorageRepository {
     if (!this.storage) return null;
     try {
       const raw = this.storage.getItem(stateKey(ownerId));
-      if (!raw) return null;
-      const data = normalizeStudyAppData(JSON.parse(raw));
+      if(raw===null){this.seen.set(stateKey(ownerId),null);return null}
+      const parsed=JSON.parse(raw)
+      if(!Array.isArray(parsed?.subjects)) throw new Error('손상된 데이터')
+      this.seen.set(stateKey(ownerId),raw)
+      const data = normalizeStudyAppData(parsed);
       const rawMeta = this.storage.getItem(syncMetaKey(ownerId));
       // 동기화 정보가 없는 이전 버전 데이터는 유실을 막기 위해 미저장으로 취급합니다.
-      const meta = rawMeta ? JSON.parse(rawMeta) : null;
+      const meta = parsed._sync ?? (rawMeta ? JSON.parse(rawMeta) : null);
       return {
         ownerId,
         data,
@@ -151,27 +147,30 @@ export class LocalStorageRepository {
   }
 
   save({ ownerId, data, dirty, baseVersion }: LocalStudyCache): void {
-    if (!this.storage) return;
-    try {
-      this.storage.setItem(stateKey(ownerId), JSON.stringify(data));
-      this.storage.setItem(
-        syncMetaKey(ownerId),
-        JSON.stringify({ dirty, baseVersion })
-      );
-      if (ownerId) {
-        this.storage.setItem(ACTIVE_USER_KEY, ownerId);
-      } else {
-        this.storage.removeItem(ACTIVE_USER_KEY);
-      }
-    } catch {
-      // Ignore quota errors gracefully
+    const key=stateKey(ownerId)
+    if(!this.storage)throw new Error('저장소 접근 제한')
+    if(!this.seen.has(key)||this.storage.getItem(key)!==this.seen.get(key)){
+      throw new Error('다른 탭의 변경 또는 손상된 기록을 보호했습니다. 백업 후 다시 여세요.')
     }
+    const raw=JSON.stringify({...data,_sync:{dirty,baseVersion}})
+    this.storage.setItem(key,raw)
+    this.seen.set(key,raw)
+  }
+
+  history(owner:string|null):{date:string,data:StudyAppData}[]{
+    return JSON.parse(this.storage?.getItem(stateKey(owner)+':history')??'[]')
+  }
+
+  snapshot(owner:string|null,data:StudyAppData){
+    if(!this.storage)throw new Error()
+    this.storage.setItem(stateKey(owner)+':history',JSON.stringify([{date:new Date().toISOString(),data},...this.history(owner)].slice(0,3)))
   }
 
   remove(ownerId: string | null): void {
     try {
       this.storage?.removeItem(stateKey(ownerId));
       this.storage?.removeItem(syncMetaKey(ownerId));
+      this.storage?.removeItem(stateKey(ownerId)+':history');
     } catch {
       // Storage unavailable
     }

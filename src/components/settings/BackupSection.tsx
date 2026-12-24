@@ -1,3 +1,4 @@
+import {studyRepository} from '../../lib/repository'
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import {
@@ -13,6 +14,8 @@ const BUTTON_CLASS =
 
 export function BackupSection() {
   const { data, user, restoreData, requestConfirm } = useApp();
+  let history:ReturnType<typeof studyRepository.history>=[]
+ try{history=studyRepository.history(user?.id??null)}catch{/* blocked storage */}
   const inputRef = useRef<HTMLInputElement>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -35,8 +38,8 @@ export function BackupSection() {
           `백업${date ? ` (${date})` : ''}: ${summarizeData(backup.data)}`,
           `지금 기록: ${summarizeData(data)}`,
           user
-            ? '이 기기와 클라우드의 지금 기록이 백업으로 모두 바뀌며 되돌릴 수 없습니다.'
-            : '지금 기록이 백업으로 모두 바뀌며 되돌릴 수 없습니다.',
+            ? '이 기기와 클라우드의 지금 기록이 백업으로 모두 바뀌며 직전 기록은 이 기기에 보관합니다.'
+            : '지금 기록이 백업으로 모두 바뀌며 직전 기록은 이 기기에 보관합니다.',
         ].join('\n'),
         confirmLabel: '백업으로 바꾸기',
       });
@@ -87,12 +90,22 @@ export function BackupSection() {
         />
       </div>
 
+      {history.map(h=><button key={h.date} className={BUTTON_CLASS} onClick={async()=>{
+ if(!confirm('현재 기록을 이 자동 백업으로 바꿀까요?'))return
+ try{const backup=await readBackup(new File([JSON.stringify({app:'study-webhub',version:2,exportedAt:h.date,data:h.data})],'backup.json'));restoreData(backup.data)}
+ catch{setErrorMessage('복구 실패 · 저장 공간 및 파일을 확인하세요.')}
+ }}>자동 백업 복구 · {new Date(h.date).toLocaleString()}</button>)}
       {errorMessage && (
         <p
           role="alert"
           className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
         >
-          {errorMessage}
+          {history.map(h=><button key={h.date} className={BUTTON_CLASS} onClick={async()=>{
+ if(!confirm('현재 기록을 이 자동 백업으로 바꿀까요?'))return
+ try{const backup=await readBackup(new File([JSON.stringify({app:'study-webhub',version:2,exportedAt:h.date,data:h.data})],'backup.json'));restoreData(backup.data)}
+ catch{setErrorMessage('복구 실패 · 저장 공간 및 파일을 확인하세요.')}
+ }}>자동 백업 복구 · {new Date(h.date).toLocaleString()}</button>)}
+      {errorMessage}
         </p>
       )}
     </section>

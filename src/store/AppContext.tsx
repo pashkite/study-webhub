@@ -147,6 +147,7 @@ interface AppContextValue {
   syncStatus: CloudSyncStatus;
   lastSyncedAt: string | null;
   syncError: string | null;
+ localError:string;undo:()=>void;canUndo:boolean;setData:(update:(d:StudyAppData)=>StudyAppData)=>void;
   signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
   signUpWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
   sendMagicLink: (email: string) => Promise<AuthActionResult>;
@@ -280,12 +281,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const {
     data,
-    setData,
+    restoreData,
     user,
     authLoading,
     syncStatus,
     lastSyncedAt,
-    syncError,
+    syncError,localError,undo,canUndo,setData,
     signOut,
     deleteAccount,
     syncNow,
@@ -976,14 +977,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pushToast('학습 데이터를 초기화했습니다.');
   }, [pushToast, setData]);
 
-  const restoreData = useCallback(
-    (backup: StudyAppData) => {
-      setData(backup);
-      pushToast('백업을 불러왔습니다.');
-    },
-    [pushToast, setData]
-  );
-
   const value = useMemo<AppContextValue>(
     () => ({
       data,
@@ -997,7 +990,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isCloudConfigured: isSupabaseConfigured,
       syncStatus,
       lastSyncedAt,
-      syncError,
+      syncError,localError,undo,canUndo,setData,
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,
@@ -1047,7 +1040,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       authLoading,
       syncStatus,
       lastSyncedAt,
-      syncError,
+      syncError,localError,undo,canUndo,setData,
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,

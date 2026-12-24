@@ -117,6 +117,7 @@ export interface UserProfile {
 }
 
 export interface StudyAppData {
+ modified?:string;
   subjects: SubjectConfig[];
   flashcards: FlashcardItem[];
   notes: NoteItem[];
