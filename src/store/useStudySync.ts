@@ -36,7 +36,12 @@ function isSameData(a: unknown, b: unknown): boolean {
 }
 
 export function useStudySync(
-  pushToast: (message: string, tone?: 'neutral' | 'warning') => void
+  pushToast: (message: string, tone?: 'neutral' | 'warning') => void,
+  requestConfirm: (options: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+  }) => Promise<boolean>
 ) {
   const [cache, setCache] = useState<LocalStudyCache>(() =>
     studyRepository.loadActive()
@@ -294,13 +299,13 @@ export function useStudySync(
     if (phaseRef.current !== 'conflict') {
       await sync(id);
     } else {
-      if (
-        !window.confirm(
-          '클라우드에 있는 데이터를 이 기기의 데이터로 덮어쓸까요? 되돌릴 수 없습니다.'
-        )
-      ) {
-        return;
-      }
+      const confirmed = await requestConfirm({
+        title: '클라우드 데이터를 덮어쓸까요?',
+        message:
+          '클라우드에 있는 기록이 이 기기의 기록으로 바뀌며 되돌릴 수 없습니다.',
+        confirmLabel: '덮어쓰기',
+      });
+      if (!confirmed) return;
       await enqueue(id, async () => {
         const remote = await cloudRepository.fetchCloudState(id);
         if (userIdRef.current !== id) return;
@@ -310,16 +315,19 @@ export function useStudySync(
     if (phaseRef.current === 'ready' && !cacheRef.current.dirty) {
       pushToast('클라우드와 동기화했습니다.');
     }
-  }, [enqueue, pushLocal, pushToast, sync]);
+  }, [enqueue, pushLocal, pushToast, requestConfirm, sync]);
 
   const pullFromCloud = useCallback(async () => {
     const id = userIdRef.current;
     if (!id) return;
     if (
       cacheRef.current.dirty &&
-      !window.confirm(
-        '이 기기에서 아직 저장되지 않은 변경을 버리고 클라우드 데이터를 불러올까요? 되돌릴 수 없습니다.'
-      )
+      !(await requestConfirm({
+        title: '클라우드 데이터를 불러올까요?',
+        message:
+          '이 기기에서 아직 저장되지 않은 변경은 사라지며 되돌릴 수 없습니다.',
+        confirmLabel: '불러오기',
+      }))
     ) {
       return;
     }
@@ -330,7 +338,7 @@ export function useStudySync(
       adoptRemote(id, remote.data, remote.updatedAt);
       pushToast('클라우드 학습 데이터를 불러왔습니다.');
     });
-  }, [adoptRemote, enqueue, pushToast]);
+  }, [adoptRemote, enqueue, pushToast, requestConfirm]);
 
   return {
     data: cache.data,

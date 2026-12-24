@@ -113,7 +113,7 @@ export function RoomPage() {
                 <h2 className="mt-0.5 text-base font-bold text-slate-900">
                   {nextTier
                     ? `다음 목표: ${nextTier.levelLabel} ${nextTier.name} (${nextTier.width}×${nextTier.height})`
-                    : '최고 단계 · Lv.5 자가 아파트 달성!'}
+                    : `최고 단계 · ${tier.levelLabel} ${tier.name} 달성!`}
                 </h2>
               </div>
 

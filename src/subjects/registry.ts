@@ -32,6 +32,48 @@ export const BLOCK_TYPE_REGISTRY: Record<BlockType, BlockTypeMeta> = {
   },
 };
 
+export type LanguageHint = NonNullable<SubjectConfig['languageHint']>;
+
+/** 과목 언어별 읽기 표기 이름과 입력 예시 */
+export const LANGUAGE_REGISTRY: Record<
+  LanguageHint,
+  {
+    optionLabel: string;
+    readingLabel: string;
+    readingPlaceholder: string;
+    frontPlaceholder: string;
+    backPlaceholder: string;
+  }
+> = {
+  general: {
+    optionLabel: '일반 (보조 읽기)',
+    readingLabel: '발음/읽기',
+    readingPlaceholder: '발음이나 보조 표기',
+    frontPlaceholder: '외울 단어나 질문',
+    backPlaceholder: '뜻이나 답',
+  },
+  en: {
+    optionLabel: '영어 (발음기호)',
+    readingLabel: '발음기호',
+    readingPlaceholder: '예: /præɡˈmæt.ɪk/',
+    frontPlaceholder: '예: pragmatic',
+    backPlaceholder: '예: 실용적인, 현실적인',
+  },
+  ja: {
+    optionLabel: '일본어 (후리가나)',
+    readingLabel: '후리가나',
+    readingPlaceholder: '예: けいけん',
+    frontPlaceholder: '예: 経験',
+    backPlaceholder: '예: 경험',
+  },
+};
+
+export function getLanguageMeta(subject: SubjectConfig | null | undefined) {
+  return LANGUAGE_REGISTRY[subject?.languageHint ?? 'general'];
+}
+
+export const DEFAULT_PROFILE_NAME = '학습자';
+
 export const SUBJECT_COLOR_PRESETS = [
   '#3B82F6', // Blue
   '#EF4444', // Red

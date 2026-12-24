@@ -1,6 +1,15 @@
-import { CheckCircle2, RotateCcw, Sparkles, XCircle } from 'lucide-react';
+import {
+  CheckCircle2,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  XCircle,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type { QuizQuestion } from '../../core/types';
 import { useApp } from '../../store/AppContext';
+import { AddQuestionModal } from './AddQuestionModal';
 
 export interface QuizBlockProps {
   subjectId: string;
@@ -8,7 +17,9 @@ export interface QuizBlockProps {
 }
 
 export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
-  const { data, recordQuizResult } = useApp();
+  const { data, deleteQuizQuestion, requestConfirm } = useApp();
+  const [mode, setMode] = useState<'play' | 'list'>('play');
+  const [addOpen, setAddOpen] = useState(false);
 
   const questions = useMemo(
     () =>
@@ -18,28 +29,119 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
     [data.quizQuestions, subjectId, blockId]
   );
 
+  const handleDelete = async (question: QuizQuestion) => {
+    const confirmed = await requestConfirm({
+      title: '문제를 삭제할까요?',
+      message: `'${question.prompt}' 문제가 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제',
+    });
+    if (confirmed) deleteQuizQuestion(question.id);
+  };
+
+  const tabClass = (active: boolean) =>
+    `rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+      active
+        ? 'bg-white text-slate-900 shadow-xs'
+        : 'text-slate-600 hover:text-slate-900'
+    }`;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+        <div className="flex items-center gap-1.5 rounded-lg bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setMode('play')}
+            className={tabClass(mode === 'play')}
+          >
+            퀴즈 풀기
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('list')}
+            className={tabClass(mode === 'list')}
+          >
+            전체 문제 ({questions.length})
+          </button>
+        </div>
+        <button
+          type="button"
+          onClick={() => setAddOpen(true)}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-900"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          문제 추가
+        </button>
+      </div>
+
+      {questions.length === 0 ? (
+        <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
+          <Sparkles className="mx-auto h-7 w-7 text-slate-400" />
+          <p className="mt-3 text-sm font-semibold text-slate-800">
+            아직 등록된 문제가 없습니다.
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            문제 추가 버튼을 눌러 객관식 문제를 만들어 보세요.
+          </p>
+        </div>
+      ) : mode === 'play' ? (
+        // 문제 구성이 바뀌면 처음부터 다시 풉니다.
+        <QuizPlayer
+          key={questions.map((q) => q.id).join('|')}
+          subjectId={subjectId}
+          blockId={blockId}
+          questions={questions}
+        />
+      ) : (
+        <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          {questions.map((question) => (
+            <li
+              key={question.id}
+              className="flex items-center justify-between gap-4 px-4 py-3.5"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-slate-900">
+                  {question.prompt}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-slate-600">
+                  정답: {question.choices[question.answerIndex]}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleDelete(question)}
+                aria-label={`${question.prompt} 삭제`}
+                className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <AddQuestionModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        subjectId={subjectId}
+        blockId={blockId}
+      />
+    </div>
+  );
+}
+
+function QuizPlayer({
+  subjectId,
+  blockId,
+  questions,
+}: QuizBlockProps & { questions: QuizQuestion[] }) {
+  const { data, recordQuizResult } = useApp();
   const blockRecord = data.quizRecords[`${subjectId}:${blockId}`];
 
   const [index, setIndex] = useState(0);
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
   const [finished, setFinished] = useState(false);
-
-  if (questions.length === 0) {
-    return (
-      <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
-        <Sparkles className="mx-auto h-7 w-7 text-slate-400" />
-        <p className="mt-3 text-sm font-semibold text-slate-800">
-          객관식 퀴즈 모듈 준비됨
-        </p>
-        <p className="mt-1 text-xs leading-relaxed text-slate-500">
-          이 블록은 추후 문제 은행 및 AI 자동 생성 퀴즈로 확장할 수 있는 스켈레톤입니다.
-          <br />
-          일본어 과목의 <strong>읽기 퀴즈</strong>에서 실제 동작을 바로 체험해 볼 수 있습니다.
-        </p>
-      </div>
-    );
-  }
 
   const currentQuestion = questions[index];
 

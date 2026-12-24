@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { AuthModal } from '../components/auth/AuthModal';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
 import { useApp } from '../store/AppContext';
+import { DEFAULT_PROFILE_NAME } from '../subjects/registry';
 
 function formatSyncTime(iso: string | null): string {
   if (!iso) return '아직 없음';
@@ -35,6 +36,7 @@ export function SettingsPage() {
     data,
     updateProfile,
     resetAllData,
+    requestConfirm,
     user,
     authLoading,
     isCloudConfigured,
@@ -52,11 +54,16 @@ export function SettingsPage() {
   const native = isNativePlatform();
   const displayName = draftName ?? data.profile.name;
 
-  const handleReset = () => {
+  const handleReset = async () => {
     const message = user
-      ? '모든 학습 데이터를 초기 상태로 되돌릴까요? 클라우드에 저장된 기록도 함께 초기화되며 되돌릴 수 없습니다.'
-      : '이 기기의 모든 학습 데이터를 초기 상태로 되돌릴까요? 되돌릴 수 없습니다.';
-    if (window.confirm(message)) resetAllData();
+      ? '과목, 카드, 노트, 퀴즈, 코인, 방이 모두 지워집니다. 클라우드에 저장된 기록도 함께 지워지며 되돌릴 수 없습니다.'
+      : '이 기기의 과목, 카드, 노트, 퀴즈, 코인, 방이 모두 지워지며 되돌릴 수 없습니다.';
+    const confirmed = await requestConfirm({
+      title: '모든 학습 데이터를 초기화할까요?',
+      message,
+      confirmLabel: '초기화',
+    });
+    if (confirmed) resetAllData();
   };
 
   return (
@@ -204,7 +211,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => {
-              updateProfile({ name: displayName.trim() || '김학습' });
+              updateProfile({ name: displayName.trim() || DEFAULT_PROFILE_NAME });
               setDraftName(null);
             }}
             className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-900"
@@ -261,17 +268,17 @@ export function SettingsPage() {
         </dl>
       </section>
 
-      {/* Reset Seed Data */}
+      {/* Reset Data */}
       <section className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50/40 p-5">
         <div>
-          <h2 className="text-sm font-bold text-rose-900">시드 데이터 초기화</h2>
+          <h2 className="text-sm font-bold text-rose-900">학습 데이터 초기화</h2>
           <p className="mt-0.5 text-xs text-rose-700/80">
-            영어·일본어 초기 카드, 노트, 코인, 방 상태를 처음 상태로 되돌립니다.
+            과목, 카드, 노트, 퀴즈, 코인, 방을 모두 지우고 처음부터 시작합니다.
           </p>
         </div>
         <button
           type="button"
-          onClick={handleReset}
+          onClick={() => void handleReset()}
           className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50"
         >
           <RotateCcw className="h-3.5 w-3.5" />

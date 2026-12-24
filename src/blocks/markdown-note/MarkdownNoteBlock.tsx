@@ -1,6 +1,7 @@
 import { Eye, FileText, Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { formatRelativeTimeKo } from '../../core/date';
+import type { NoteItem } from '../../core/types';
 import { useApp } from '../../store/AppContext';
 import { renderMarkdownBlocks } from './markdownParser';
 
@@ -15,7 +16,7 @@ export function MarkdownNoteBlock({
   blockId,
   initialNoteId,
 }: MarkdownNoteBlockProps) {
-  const { data, saveNote, editNote, deleteNote } = useApp();
+  const { data, saveNote, editNote, deleteNote, requestConfirm } = useApp();
 
   const blockNotes = useMemo(
     () =>
@@ -67,12 +68,14 @@ export function MarkdownNoteBlock({
     });
   };
 
-  const handleDelete = (noteId: string) => {
-    deleteNote(noteId);
-    if (selectedNoteId === noteId) {
-      const next = blockNotes.find((n) => n.id !== noteId);
-      setSelectedNoteId(next?.id ?? null);
-    }
+  const handleDelete = async (note: NoteItem) => {
+    const confirmed = await requestConfirm({
+      title: '노트를 삭제할까요?',
+      message: `'${note.title.trim() || '제목 없는 노트'}' 노트가 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제',
+    });
+    // 삭제된 노트가 선택되어 있으면 위 effect가 다음 노트를 선택합니다.
+    if (confirmed) deleteNote(note.id);
   };
 
   return (
@@ -190,7 +193,7 @@ export function MarkdownNoteBlock({
                 </button>
                 <button
                   type="button"
-                  onClick={() => handleDelete(selectedNote.id)}
+                  onClick={() => void handleDelete(selectedNote)}
                   aria-label="노트 삭제"
                   className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                 >

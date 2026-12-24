@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -15,6 +16,7 @@ import type {
   BlockType,
   FlashcardItem,
   NoteItem,
+  QuizQuestion,
   RewardEvent,
   SrsRating,
   StudyAppData,
@@ -68,6 +70,12 @@ interface SaveNoteInput {
   content: string;
 }
 
+export interface ConfirmOptions {
+  title: string;
+  message: string;
+  confirmLabel: string;
+}
+
 export interface AuthActionResult {
   error?: string;
   needsEmailConfirmation?: boolean;
@@ -106,6 +114,10 @@ interface AppContextValue {
   data: StudyAppData;
   toasts: ToastNotice[];
   dismissToast: (id: number) => void;
+  // Confirmation dialog
+  requestConfirm: (options: ConfirmOptions) => Promise<boolean>;
+  confirmRequest: ConfirmOptions | null;
+  answerConfirm: (confirmed: boolean) => void;
   // Auth & Cloud Sync
   user: User | null;
   authLoading: boolean;
@@ -139,6 +151,8 @@ interface AppContextValue {
   ) => void;
   deleteNote: (noteId: string) => void;
   // Quiz
+  addQuizQuestion: (input: Omit<QuizQuestion, 'id'>) => void;
+  deleteQuizQuestion: (questionId: string) => void;
   recordQuizResult: (subjectId: string, blockId: string, score: number) => void;
   // Pomodoro
   completePomodoroSession: () => void;
@@ -182,6 +196,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmOptions | null>(
+    null
+  );
+  const confirmResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
+
+  const answerConfirm = useCallback((confirmed: boolean) => {
+    confirmResolverRef.current?.(confirmed);
+    confirmResolverRef.current = null;
+    setConfirmRequest(null);
+  }, []);
+
+  const requestConfirm = useCallback((options: ConfirmOptions) => {
+    // 이전 확인창에 답하지 않았다면 취소로 처리합니다.
+    confirmResolverRef.current?.(false);
+    return new Promise<boolean>((resolve) => {
+      confirmResolverRef.current = resolve;
+      setConfirmRequest(options);
+    });
+  }, []);
+
   const {
     data,
     setData,
@@ -193,7 +227,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signOut,
     syncNow,
     pullFromCloud,
-  } = useStudySync(pushToast);
+  } = useStudySync(pushToast, requestConfirm);
 
   useEffect(() => {
     if (!supabase) return;
@@ -520,6 +554,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [pushToast, setData]
   );
 
+  const addQuizQuestion = useCallback<AppContextValue['addQuizQuestion']>(
+    (input) => {
+      const question: QuizQuestion = {
+        ...input,
+        id: `quiz-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      };
+      setData((prev) => ({
+        ...prev,
+        quizQuestions: [...prev.quizQuestions, question],
+      }));
+      pushToast('퀴즈 문제가 추가되었습니다.');
+    },
+    [pushToast, setData]
+  );
+
+  const deleteQuizQuestion = useCallback(
+    (questionId: string) => {
+      setData((prev) => ({
+        ...prev,
+        quizQuestions: prev.quizQuestions.filter((q) => q.id !== questionId),
+      }));
+      pushToast('퀴즈 문제를 삭제했습니다.');
+    },
+    [pushToast, setData]
+  );
+
   const recordQuizResult = useCallback(
     (subjectId: string, blockId: string, score: number) => {
       const today = getTodayKey();
@@ -710,7 +770,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const resetAllData = useCallback(() => {
     setData(createSeedData());
-    pushToast('초기 시드 데이터로 복원되었습니다.');
+    pushToast('학습 데이터를 초기화했습니다.');
   }, [pushToast, setData]);
 
   const value = useMemo<AppContextValue>(
@@ -718,6 +778,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       data,
       toasts,
       dismissToast,
+      requestConfirm,
+      confirmRequest,
+      answerConfirm,
       user,
       authLoading,
       isCloudConfigured: isSupabaseConfigured,
@@ -742,6 +805,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveNote,
       editNote,
       deleteNote,
+      addQuizQuestion,
+      deleteQuizQuestion,
       recordQuizResult,
       completePomodoroSession,
       buyFurniture,
@@ -755,6 +820,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       data,
       toasts,
       dismissToast,
+      requestConfirm,
+      confirmRequest,
+      answerConfirm,
       user,
       authLoading,
       syncStatus,
@@ -778,6 +846,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       saveNote,
       editNote,
       deleteNote,
+      addQuizQuestion,
+      deleteQuizQuestion,
       recordQuizResult,
       completePomodoroSession,
       buyFurniture,
