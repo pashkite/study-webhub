@@ -351,9 +351,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         email,
         options: {
           emailRedirectTo: window.location.origin,
+          // 가입은 나이 확인이 있는 회원가입으로만 받습니다.
+          shouldCreateUser: false,
         },
       });
-      if (error) {
+      // 가입 여부를 알려 주지 않도록 미가입 이메일도 같은 안내를 보여줍니다.
+      if (error && error.code !== 'otp_disabled') {
         return { error: mapAuthError(error.message) };
       }
       return {};

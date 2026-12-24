@@ -1,5 +1,6 @@
 import { Cloud, Loader2, Mail, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
+import { isPrivacyPolicyReady } from '../../lib/privacyConfig';
 import { useApp } from '../../store/AppContext';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -22,6 +23,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
   const [mode, setMode] = useState<AuthMode>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [isOver14, setIsOver14] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
@@ -50,6 +52,11 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
 
     if (needsPassword && password.length < 6) {
       setErrorMessage('비밀번호는 6자 이상이어야 합니다.');
+      return;
+    }
+
+    if (mode === 'signup' && !isOver14) {
+      setErrorMessage('만 14세 이상만 가입할 수 있습니다.');
       return;
     }
 
@@ -91,7 +98,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
           return;
         }
         setInfoMessage(
-          '로그인 링크를 이메일로 보냈습니다. 메일함에서 링크를 열어 주세요.'
+          '가입된 이메일이라면 로그인 링크를 보냈습니다. 메일함에서 링크를 열어 주세요.'
         );
       }
     } finally {
@@ -205,6 +212,35 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
                   >
                     비밀번호를 잊으셨나요?
                   </button>
+                )}
+              </div>
+            )}
+
+            {mode === 'signup' && (
+              <div className="space-y-1.5 text-xs text-slate-600">
+                <label className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    required
+                    checked={isOver14}
+                    onChange={(e) => setIsOver14(e.target.checked)}
+                    className="h-4 w-4 accent-slate-800"
+                  />
+                  만 14세 이상입니다. (필수)
+                </label>
+                {isPrivacyPolicyReady && (
+                  <p className="text-slate-500">
+                    가입하면{' '}
+                    <a
+                      href="/privacy"
+                      target="_blank"
+                      rel="noreferrer"
+                      className="underline hover:text-slate-800"
+                    >
+                      개인정보처리방침
+                    </a>
+                    에 따라 이메일과 학습 기록을 처리합니다.
+                  </p>
                 )}
               </div>
             )}
