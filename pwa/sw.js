@@ -11,9 +11,10 @@ self.addEventListener('install', (event) => {
     caches
       .open(APP_CACHE)
       .then((cache) =>
-        cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' })))
+        cache.addAll(
+          PRECACHE.map((url) => new Request(url, { cache: 'reload' }))
+        )
       )
-
   );
 });
 
@@ -24,7 +25,9 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith('study-webhub-app-') && key !== APP_CACHE)
+            .filter(
+              (key) => key.startsWith('study-webhub-app-') && key !== APP_CACHE
+            )
             .map((key) => caches.delete(key))
         )
       )
@@ -34,7 +37,7 @@ self.addEventListener('activate', (event) => {
 
 async function openPage(request) {
   const cache = await caches.open(APP_CACHE);
-  return (await cache.match(APP_SHELL,MATCH_OPTIONS)) ?? fetch(request);
+  return (await cache.match(APP_SHELL, MATCH_OPTIONS)) ?? fetch(request);
 }
 
 /** 파일 이름에 내용 해시가 들어 있어 한 번 받은 파일은 다시 받지 않아도 됩니다. */
@@ -61,6 +64,8 @@ self.addEventListener('fetch', (event) => {
   } else if (url.pathname.startsWith('/assets/')) {
     event.respondWith(openAsset(request, url.pathname.endsWith('.woff2')));
   } else if (PRECACHE.includes(url.pathname)) {
-    event.respondWith(fetch(request).catch(() => caches.match(request, MATCH_OPTIONS)));
+    event.respondWith(
+      fetch(request).catch(() => caches.match(request, MATCH_OPTIONS))
+    );
   }
 });

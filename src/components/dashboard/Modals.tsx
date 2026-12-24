@@ -9,8 +9,10 @@ import {
 } from '../../subjects/registry';
 import { ModalDialog } from '../ui/ModalDialog';
 
-export function AddSubjectModal(props:Parameters<typeof AddSubjectModalForm>[0]){
- return props.open?<AddSubjectModalForm {...props}/>:null
+export function AddSubjectModal(
+  props: Parameters<typeof AddSubjectModalForm>[0]
+) {
+  return props.open ? <AddSubjectModalForm {...props} /> : null;
 }
 function AddSubjectModalForm({
   open,
@@ -82,9 +84,7 @@ function AddSubjectModalForm({
           </label>
           <select
             value={languageHint}
-            onChange={(e) =>
-              setLanguageHint(e.target.value as LanguageHint)
-            }
+            onChange={(e) => setLanguageHint(e.target.value as LanguageHint)}
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
           >
             {Object.entries(LANGUAGE_REGISTRY).map(([key, meta]) => (
@@ -116,8 +116,8 @@ function AddSubjectModalForm({
   );
 }
 
-export function AddBlockModal(props:Parameters<typeof AddBlockModalForm>[0]){
- return props.open?<AddBlockModalForm {...props}/>:null
+export function AddBlockModal(props: Parameters<typeof AddBlockModalForm>[0]) {
+  return props.open ? <AddBlockModalForm {...props} /> : null;
 }
 function AddBlockModalForm({
   open,

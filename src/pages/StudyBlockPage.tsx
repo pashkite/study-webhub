@@ -1,4 +1,4 @@
-import {Import} from '../components/Import'
+import { Import } from '../components/Import';
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -22,7 +22,8 @@ export function StudyBlockPage() {
   const { subjectId, blockId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { data,setData, deleteSubject, deleteBlock, requestConfirm } = useApp();
+  const { data, setData, deleteSubject, deleteBlock, requestConfirm } =
+    useApp();
   const [addBlockOpen, setAddBlockOpen] = useState(false);
 
   const subject = findSubjectById(data.subjects, subjectId);
@@ -51,8 +52,7 @@ export function StudyBlockPage() {
     );
   }
 
-  const activeBlock =
-    findBlockInSubject(subject, blockId) ?? subject.blocks[0];
+  const activeBlock = findBlockInSubject(subject, blockId) ?? subject.blocks[0];
 
   const initialNoteId = searchParams.get('note') ?? undefined;
 
@@ -128,10 +128,21 @@ export function StudyBlockPage() {
               <h1 className="text-xl font-bold text-slate-900">
                 {subject.name}
               </h1>
- <button className="text-xs" onClick={()=>{
- const name=prompt('과목 이름',subject.name)?.trim()
- if(name)setData(d=>({...d,subjects:d.subjects.map(s=>s.id===subject.id?{...s,name}:s)}))
- }}>이름 수정</button>
+              <button
+                className="text-xs"
+                onClick={() => {
+                  const name = prompt('과목 이름', subject.name)?.trim();
+                  if (name)
+                    setData((d) => ({
+                      ...d,
+                      subjects: d.subjects.map((s) =>
+                        s.id === subject.id ? { ...s, name } : s
+                      ),
+                    }));
+                }}
+              >
+                이름 수정
+              </button>
             </div>
             {activeBlock && (
               <p className="mt-0.5 text-xs text-slate-500">
@@ -171,7 +182,14 @@ export function StudyBlockPage() {
       </div>
 
       {/* Block Workspace */}
-      {activeBlock&&activeBlock.type!=="note"&&<Import key={subject.id+":"+activeBlock.id} subjectId={subject.id} blockId={activeBlock.id} quiz={activeBlock.type==="quiz"}/>}
+      {activeBlock && activeBlock.type !== 'note' && (
+        <Import
+          key={subject.id + ':' + activeBlock.id}
+          subjectId={subject.id}
+          blockId={activeBlock.id}
+          quiz={activeBlock.type === 'quiz'}
+        />
+      )}
       {activeBlock ? (
         <BlockRenderer
           key={`${subject.id}:${activeBlock.id}`}

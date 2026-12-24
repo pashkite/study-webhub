@@ -70,15 +70,25 @@ export async function promptInstall(): Promise<void> {
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(reg=>{
- const notifyUpdate=()=>window.dispatchEvent(new Event('update-ready'))
- if(reg.waiting)notifyUpdate()
- reg.addEventListener('updatefound',()=>{
- const worker=reg.installing
- worker?.addEventListener('statechange',()=>{if(worker.state==='installed'&&navigator.serviceWorker.controller)notifyUpdate()})
- })
- }).catch(() => {
-      // 오프라인 실행만 안 될 뿐 사이트는 그대로 사용할 수 있습니다.
-    });
+    navigator.serviceWorker
+      .register('/sw.js')
+      .then((reg) => {
+        const notifyUpdate = () =>
+          window.dispatchEvent(new Event('update-ready'));
+        if (reg.waiting) notifyUpdate();
+        reg.addEventListener('updatefound', () => {
+          const worker = reg.installing;
+          worker?.addEventListener('statechange', () => {
+            if (
+              worker.state === 'installed' &&
+              navigator.serviceWorker.controller
+            )
+              notifyUpdate();
+          });
+        });
+      })
+      .catch(() => {
+        // 오프라인 실행만 안 될 뿐 사이트는 그대로 사용할 수 있습니다.
+      });
   });
 }

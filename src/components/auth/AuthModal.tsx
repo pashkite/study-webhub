@@ -115,8 +115,9 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
     >
       {!isCloudConfigured ? (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
-          Supabase 환경변수(`VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`)가
-          설정되지 않아 현재는 로컬 전용 모드로 실행 중입니다.
+          Supabase 환경변수(`VITE_SUPABASE_URL`,
+          `VITE_SUPABASE_PUBLISHABLE_KEY`)가 설정되지 않아 현재는 로컬 전용
+          모드로 실행 중입니다.
         </div>
       ) : (
         <div className="space-y-4">

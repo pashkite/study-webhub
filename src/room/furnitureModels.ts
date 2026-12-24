@@ -35,30 +35,74 @@ const WALNUT = '#7B4F35';
 const WHITE = '#F6F3EE';
 const METAL = '#6B7280';
 const INK = '#374151';
-const BOOK_COLORS = ['#E07A5F', '#5B8DB8', '#E9C46A', '#6BA58A', '#9A7FB8', '#D98BA0'];
+const BOOK_COLORS = [
+  '#E07A5F',
+  '#5B8DB8',
+  '#E9C46A',
+  '#6BA58A',
+  '#9A7FB8',
+  '#D98BA0',
+];
 
-function legs(w: number, d: number, h: number, color: string, size = 0.14): Box[] {
+function legs(
+  w: number,
+  d: number,
+  h: number,
+  color: string,
+  size = 0.14
+): Box[] {
   const inset = 0.08;
   return [inset, w - inset - size].flatMap((x) =>
     [inset, d - inset - size].map((y): Box => [x, y, 0, size, size, h, color])
   );
 }
 
-function bookRow(x: number, y: number, z: number, length: number, seed: number): Box[] {
+function bookRow(
+  x: number,
+  y: number,
+  z: number,
+  length: number,
+  seed: number
+): Box[] {
   const books: Box[] = [];
   let offset = 0;
   for (let i = seed; offset < length - 0.2; i += 1) {
     const width = 0.15 + (i % 3) * 0.05;
     const height = 0.72 + ((i * 7) % 4) * 0.09;
-    books.push([x + offset, y, z, width, 0.5, height, BOOK_COLORS[i % BOOK_COLORS.length]]);
+    books.push([
+      x + offset,
+      y,
+      z,
+      width,
+      0.5,
+      height,
+      BOOK_COLORS[i % BOOK_COLORS.length],
+    ]);
     offset += width + 0.01;
   }
   return books;
 }
 
 const MODELS: Record<string, FurnitureModel> = {
- trophy:{boxes:[[.15,.15,0,.7,.7,.14,'#7d4936'],[.4,.4,.14,.2,.2,.4,'#d68c19'],[.18,.18,.54,.64,.64,.45,'#ffcd44']]},
- ...Object.fromEntries(['#accfeb','#f5a3b5','#72bb88','#e99542'].map((color,i)=>['bloom'+i,{boxes:[[.2,.2,0,.6,.6,.45,'#b77553'],[.45,.45,.45,.1,.1,.4,'#448953'],[.2,.2,.8,.6,.6,.4,color]]}])),
+  trophy: {
+    boxes: [
+      [0.15, 0.15, 0, 0.7, 0.7, 0.14, '#7d4936'],
+      [0.4, 0.4, 0.14, 0.2, 0.2, 0.4, '#d68c19'],
+      [0.18, 0.18, 0.54, 0.64, 0.64, 0.45, '#ffcd44'],
+    ],
+  },
+  ...Object.fromEntries(
+    ['#accfeb', '#f5a3b5', '#72bb88', '#e99542'].map((color, i) => [
+      'bloom' + i,
+      {
+        boxes: [
+          [0.2, 0.2, 0, 0.6, 0.6, 0.45, '#b77553'],
+          [0.45, 0.45, 0.45, 0.1, 0.1, 0.4, '#448953'],
+          [0.2, 0.2, 0.8, 0.6, 0.6, 0.4, color],
+        ],
+      },
+    ])
+  ),
   desk: {
     boxes: [
       ...legs(3, 1.9, 1.7, WOOD_DARK),
@@ -155,9 +199,15 @@ const MODELS: Record<string, FurnitureModel> = {
       [0, 0, 0, 2, 0.08, 4.2, shade(WOOD_DARK, -0.1)],
       [0, 0.08, 0, 0.1, 0.8, 4.2, WOOD],
       [1.9, 0.08, 0, 0.1, 0.8, 4.2, WOOD],
-      ...[0.05, 1.42, 2.78, 4.1].map(
-        (z): Box => [0.1, 0.08, z, 1.8, 0.8, 0.1, WOOD]
-      ),
+      ...[0.05, 1.42, 2.78, 4.1].map((z): Box => [
+        0.1,
+        0.08,
+        z,
+        1.8,
+        0.8,
+        0.1,
+        WOOD,
+      ]),
       ...bookRow(0.12, 0.25, 0.15, 1.75, 0),
       ...bookRow(0.12, 0.25, 1.52, 1.2, 4),
       [1.4, 0.35, 1.52, 0.38, 0.38, 0.4, WHITE],

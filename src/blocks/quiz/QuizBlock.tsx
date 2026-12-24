@@ -1,5 +1,5 @@
-import {answer} from '../../core/exam'
-import {ExamPanel} from './ExamPanel'
+import { answer } from '../../core/exam';
+import { ExamPanel } from './ExamPanel';
 import {
   CheckCircle2,
   Plus,
@@ -21,7 +21,7 @@ export interface QuizBlockProps {
 export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
   const { data, deleteQuizQuestion, requestConfirm } = useApp();
   const [mode, setMode] = useState<'play' | 'list'>('play');
-  const [limit,show]=useState(100)
+  const [limit, show] = useState(100);
   const [addOpen, setAddOpen] = useState(false);
 
   const questions = useMemo(
@@ -50,35 +50,37 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
 
   return (
     <div className="space-y-5">
-      <ExamPanel questions={questions}/>
-      {!data.progress?.exam&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
-        <div className="flex items-center gap-1.5 rounded-lg bg-slate-100 p-1">
+      <ExamPanel questions={questions} />
+      {!data.progress?.exam && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+          <div className="flex items-center gap-1.5 rounded-lg bg-slate-100 p-1">
+            <button
+              type="button"
+              onClick={() => setMode('play')}
+              className={tabClass(mode === 'play')}
+            >
+              퀴즈 풀기
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('list')}
+              className={tabClass(mode === 'list')}
+            >
+              전체 문제 ({questions.length})
+            </button>
+          </div>
           <button
             type="button"
-            onClick={() => setMode('play')}
-            className={tabClass(mode === 'play')}
+            onClick={() => setAddOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-900"
           >
-            퀴즈 풀기
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('list')}
-            className={tabClass(mode === 'list')}
-          >
-            전체 문제 ({questions.length})
+            <Plus className="h-3.5 w-3.5" />
+            문제 추가
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setAddOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-900"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          문제 추가
-        </button>
-      </div>}
+      )}
 
-      {data.progress?.exam?null:questions.length === 0 ? (
+      {data.progress?.exam ? null : questions.length === 0 ? (
         <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
           <Sparkles className="mx-auto h-7 w-7 text-slate-400" />
           <p className="mt-3 text-sm font-semibold text-slate-800">
@@ -98,7 +100,7 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
         />
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          {questions.slice(0,limit).map((question) => (
+          {questions.slice(0, limit).map((question) => (
             <li
               key={question.id}
               className="flex items-center justify-between gap-4 px-4 py-3.5"
@@ -121,7 +123,11 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
               </button>
             </li>
           ))}
-          {questions.length>limit&&<li><button onClick={()=>show(limit+100)}>100문제 더 보기</button></li>}
+          {questions.length > limit && (
+            <li>
+              <button onClick={() => show(limit + 100)}>100문제 더 보기</button>
+            </li>
+          )}
         </ul>
       )}
 
@@ -140,7 +146,7 @@ function QuizPlayer({
   blockId,
   questions,
 }: QuizBlockProps & { questions: QuizQuestion[] }) {
-  const { data,setData, recordQuizResult } = useApp();
+  const { data, setData, recordQuizResult } = useApp();
   const blockRecord = data.quizRecords[`${subjectId}:${blockId}`];
 
   const [index, setIndex] = useState(0);
@@ -153,7 +159,16 @@ function QuizPlayer({
   const handleSelect = (choiceIndex: number) => {
     if (selectedChoice !== null) return;
     setSelectedChoice(choiceIndex);
-    setData(d=>({...d,progress:{...d.progress,answers:[...d.progress?.answers??[],answer(currentQuestion,choiceIndex)]}}))
+    setData((d) => ({
+      ...d,
+      progress: {
+        ...d.progress,
+        answers: [
+          ...(d.progress?.answers ?? []),
+          answer(currentQuestion, choiceIndex),
+        ],
+      },
+    }));
     if (choiceIndex === currentQuestion.answerIndex) {
       setCorrectCount((c) => c + 1);
     }
@@ -207,9 +222,7 @@ function QuizPlayer({
         <span className="tabular-nums font-medium">
           문제 {index + 1} / {questions.length}
         </span>
-        {blockRecord && (
-          <span>최근 기록: {blockRecord.lastScore}점</span>
-        )}
+        {blockRecord && <span>최근 기록: {blockRecord.lastScore}점</span>}
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-6">

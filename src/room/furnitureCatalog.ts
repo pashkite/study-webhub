@@ -30,8 +30,24 @@ export interface FurnitureCatalogItem {
 }
 
 export const FURNITURE_CATALOG: FurnitureCatalogItem[] = [
- {id:'trophy',name:'황금 트로피',category:'decor',price:0,description:'누적 활동 업적',layer:'small',size:[1,1]},
- ...['겨울','봄','여름','가을'].map((season,i):FurnitureCatalogItem=>({id:'bloom'+i,name:season+' 화분',category:'decor',price:0,description:'계절 한정',layer:'small',size:[1,1]})),
+  {
+    id: 'trophy',
+    name: '황금 트로피',
+    category: 'decor',
+    price: 0,
+    description: '누적 활동 업적',
+    layer: 'small',
+    size: [1, 1],
+  },
+  ...['겨울', '봄', '여름', '가을'].map((season, i): FurnitureCatalogItem => ({
+    id: 'bloom' + i,
+    name: season + ' 화분',
+    category: 'decor',
+    price: 0,
+    description: '계절 한정',
+    layer: 'small',
+    size: [1, 1],
+  })),
   {
     id: 'desk',
     name: '원목 공부 책상',

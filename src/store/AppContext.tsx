@@ -1,9 +1,7 @@
-import {AppContext} from './useApp'
+import { AppContext } from './useApp';
 import type { User } from '@supabase/supabase-js';
 import {
-
   useCallback,
-
   useEffect,
   useMemo,
   useRef,
@@ -148,9 +146,19 @@ export interface AppContextValue {
   syncStatus: CloudSyncStatus;
   lastSyncedAt: string | null;
   syncError: string | null;
- redo:boolean;localError:string;undo:()=>void;canUndo:boolean;setData:(update:(d:StudyAppData)=>StudyAppData)=>void;
-  signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
-  signUpWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
+  redo: boolean;
+  localError: string;
+  undo: () => void;
+  canUndo: boolean;
+  setData: (update: (d: StudyAppData) => StudyAppData) => void;
+  signInWithPassword: (
+    email: string,
+    password: string
+  ) => Promise<AuthActionResult>;
+  signUpWithPassword: (
+    email: string,
+    password: string
+  ) => Promise<AuthActionResult>;
   sendMagicLink: (email: string) => Promise<AuthActionResult>;
   sendPasswordReset: (email: string) => Promise<AuthActionResult>;
   updatePassword: (password: string) => Promise<AuthActionResult>;
@@ -171,7 +179,10 @@ export interface AppContextValue {
   // Flashcards
   addFlashcard: (input: AddCardInput) => FlashcardItem;
   addFlashcards: (input: AddCardsInput) => void;
-  reviewFlashcard: (cardId: string, rating: SrsRating) => { coinsEarned: number; duplicate: boolean };
+  reviewFlashcard: (
+    cardId: string,
+    rating: SrsRating
+  ) => { coinsEarned: number; duplicate: boolean };
   deleteFlashcard: (cardId: string) => void;
   // Notes
   saveNote: (input: SaveNoteInput) => NoteItem;
@@ -186,7 +197,7 @@ export interface AppContextValue {
   deleteQuizQuestion: (questionId: string) => void;
   recordQuizResult: (subjectId: string, blockId: string, score: number) => void;
   // Pomodoro
-  completePomodoroSession: (subjectId:string) => void;
+  completePomodoroSession: (subjectId: string) => void;
   // Room & Economy
   buyFurniture: (furnitureId: string) => boolean;
   /** 보관 중인 가구를 빈자리에 꺼내고 instanceId를 돌려줍니다. */
@@ -207,15 +218,16 @@ export interface AppContextValue {
   restoreData: (data: StudyAppData) => Promise<void>;
 }
 
-
-
 function slugifyId(text: string, fallbackPrefix: string): string {
   const base = text
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9가-힣]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return (base&&!Object.hasOwn(Object.prototype,base)?base:'') || `${fallbackPrefix}-${Date.now().toString(36)}`;
+  return (
+    (base && !Object.hasOwn(Object.prototype, base) ? base : '') ||
+    `${fallbackPrefix}-${Date.now().toString(36)}`
+  );
 }
 
 /** 조건에 맞는 블록에 속한 학습 내용을 제거합니다. 코인과 학습 잔디는 유지됩니다. */
@@ -232,7 +244,12 @@ function removeBlockContents(
   );
   return {
     ...data,
-    progress:data.progress&&{...data.progress,exam:data.progress.exam?.questions.every(keep)?data.progress.exam:undefined},
+    progress: data.progress && {
+      ...data.progress,
+      exam: data.progress.exam?.questions.every(keep)
+        ? data.progress.exam
+        : undefined,
+    },
     flashcards: data.flashcards.filter(keep),
     notes: data.notes.filter(keep),
     quizQuestions: data.quizQuestions.filter(keep),
@@ -250,9 +267,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (message: string, tone: ToastNotice['tone'] = 'neutral') => {
       const id = Date.now() + Math.floor(Math.random() * 1000);
       setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, tone === 'warning' ? 6000 : 2800);
+      setTimeout(
+        () => {
+          setToasts((prev) => prev.filter((t) => t.id !== id));
+        },
+        tone === 'warning' ? 6000 : 2800
+      );
     },
     []
   );
@@ -264,7 +284,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [confirmRequest, setConfirmRequest] = useState<ConfirmOptions | null>(
     null
   );
-  const confirmResolverRef = useRef<((confirmed: boolean) => void) | null>(null);
+  const confirmResolverRef = useRef<((confirmed: boolean) => void) | null>(
+    null
+  );
 
   const answerConfirm = useCallback((confirmed: boolean) => {
     confirmResolverRef.current?.(confirmed);
@@ -282,13 +304,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const {
-    ready,data,
+    ready,
+    data,
     restoreData,
     user,
     authLoading,
     syncStatus,
     lastSyncedAt,
-    syncError,localError,redo,undo,canUndo,setData,
+    syncError,
+    localError,
+    redo,
+    undo,
+    canUndo,
+    setData,
     signOut,
     deleteAccount,
     syncNow,
@@ -300,10 +328,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     if (isFailedAuthLink && window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname);
-      queueMicrotask(()=>pushToast(
-        '이메일 링크가 만료되었거나 이미 사용되었습니다. 메일을 다시 요청해 주세요.',
-        'warning'
-      ));
+      queueMicrotask(() =>
+        pushToast(
+          '이메일 링크가 만료되었거나 이미 사용되었습니다. 메일을 다시 요청해 주세요.',
+          'warning'
+        )
+      );
     }
 
     // 이 이벤트는 같은 브라우저의 다른 탭에도 전달되므로 링크로 연 탭에서만 창을 띄웁니다.
@@ -623,7 +653,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       const nowIso = new Date().toISOString();
       const today = getTodayKey();
       const noteId =
-        input.id ?? `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+        input.id ??
+        `note-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
 
       const savedNote: NoteItem = {
         id: noteId,
@@ -745,7 +776,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
       void triggerHaptic('success');
       if (previewReward.awarded) {
-        pushToast(`퀴즈 완료 (${score}점)! +${previewReward.coinsEarned} C`, 'reward');
+        pushToast(
+          `퀴즈 완료 (${score}점)! +${previewReward.coinsEarned} C`,
+          'reward'
+        );
       } else {
         pushToast(`퀴즈 완료 (${score}점) · 오늘 보상은 이미 수령했습니다.`);
       }
@@ -753,37 +787,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [data.economy, pushToast, setData]
   );
 
-  const completePomodoroSession = useCallback((subjectId:string) => {
-    const today = getTodayKey();
-    const nextSessionIndex =
-      data.economy.lastPomodoroDate === today
-        ? data.economy.pomodoroSessionsToday + 1
-        : 1;
-    const rewardEvent: RewardEvent = {
-      type: 'pomodoro_complete',
-      entityId: `session-${nextSessionIndex}`,
-    };
-    const previewReward = earnStudyReward(data.economy, rewardEvent, today);
-
-    setData((prev) => {
-      const reward = earnStudyReward(prev.economy, rewardEvent, today);
-      return {
-        ...prev,
-        economy: reward.nextState,
- progress:reward.awarded?{...prev.progress,sessions:[...prev.progress?.sessions??[],{subjectId,day:today,minutes:25}]}:prev.progress,
+  const completePomodoroSession = useCallback(
+    (subjectId: string) => {
+      const today = getTodayKey();
+      const nextSessionIndex =
+        data.economy.lastPomodoroDate === today
+          ? data.economy.pomodoroSessionsToday + 1
+          : 1;
+      const rewardEvent: RewardEvent = {
+        type: 'pomodoro_complete',
+        entityId: `session-${nextSessionIndex}`,
       };
-    });
+      const previewReward = earnStudyReward(data.economy, rewardEvent, today);
 
-    void triggerHaptic('success');
-    if (previewReward.awarded) {
-      pushToast(`집중 세션 완료! +${previewReward.coinsEarned} C`, 'reward');
-    }
-  }, [data.economy, pushToast, setData]);
+      setData((prev) => {
+        const reward = earnStudyReward(prev.economy, rewardEvent, today);
+        return {
+          ...prev,
+          economy: reward.nextState,
+          progress: reward.awarded
+            ? {
+                ...prev.progress,
+                sessions: [
+                  ...(prev.progress?.sessions ?? []),
+                  { subjectId, day: today, minutes: 25 },
+                ],
+              }
+            : prev.progress,
+        };
+      });
+
+      void triggerHaptic('success');
+      if (previewReward.awarded) {
+        pushToast(`집중 세션 완료! +${previewReward.coinsEarned} C`, 'reward');
+      }
+    },
+    [data.economy, pushToast, setData]
+  );
 
   const buyFurniture = useCallback(
     (furnitureId: string): boolean => {
       const item = getFurnitureById(furnitureId);
-      if (!item||item.price<=0) return false;
+      if (!item || item.price <= 0) return false;
       if (!spendCoins(data.economy, item.price)) {
         pushToast('코인이 부족합니다. 학습으로 코인을 모아보세요!', 'warning');
         return false;
@@ -865,7 +910,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const moveFurniture = useCallback<AppContextValue['moveFurniture']>(
     (instanceId, target) => {
-      updatePlaced((placed, tier) => moveItem(placed, instanceId, target, tier));
+      updatePlaced((placed, tier) =>
+        moveItem(placed, instanceId, target, tier)
+      );
     },
     [updatePlaced]
   );
@@ -965,15 +1012,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return true;
   }, [data.economy, data.room.tierId, pushToast, setData]);
 
-  const updateProfile = useCallback((patch: Partial<StudyAppData['profile']>) => {
-    setData((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        ...patch,
-      },
-    }));
-  }, [setData]);
+  const updateProfile = useCallback(
+    (patch: Partial<StudyAppData['profile']>) => {
+      setData((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          ...patch,
+        },
+      }));
+    },
+    [setData]
+  );
 
   const resetAllData = useCallback(() => {
     setData(createSeedData());
@@ -993,7 +1043,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isCloudConfigured: isSupabaseConfigured,
       syncStatus,
       lastSyncedAt,
-      syncError,localError,redo,undo,canUndo,setData,
+      syncError,
+      localError,
+      redo,
+      undo,
+      canUndo,
+      setData,
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,
@@ -1043,7 +1098,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
       authLoading,
       syncStatus,
       lastSyncedAt,
-      syncError,localError,redo,undo,canUndo,setData,
+      syncError,
+      localError,
+      redo,
+      undo,
+      canUndo,
+      setData,
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,
@@ -1084,7 +1144,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ]
   );
 
-  if(!ready)return <p role="status">학습 기록 불러오는 중…</p>
+  if (!ready) return <p role="status">학습 기록 불러오는 중…</p>;
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
-

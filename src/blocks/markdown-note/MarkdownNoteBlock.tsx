@@ -32,7 +32,8 @@ export function MarkdownNoteBlock({
   const [viewMode, setViewMode] = useState<'edit' | 'preview'>('preview');
 
   const selectedNote = useMemo(
-    () => blockNotes.find((n) => n.id === selectedNoteId) ?? blockNotes[0]?? null,
+    () =>
+      blockNotes.find((n) => n.id === selectedNoteId) ?? blockNotes[0] ?? null,
     [blockNotes, selectedNoteId]
   );
 
@@ -81,8 +82,7 @@ export function MarkdownNoteBlock({
             onClick={handleCreateNew}
             className="inline-flex items-center gap-1 rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-slate-900"
           >
-            <Plus className="h-3.5 w-3.5" />
-            새 노트
+            <Plus className="h-3.5 w-3.5" />새 노트
           </button>
         </div>
 
@@ -134,8 +134,7 @@ export function MarkdownNoteBlock({
               onClick={handleCreateNew}
               className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-900"
             >
-              <Plus className="h-3.5 w-3.5" />
-              첫 노트 작성하기
+              <Plus className="h-3.5 w-3.5" />첫 노트 작성하기
             </button>
           </div>
         ) : (

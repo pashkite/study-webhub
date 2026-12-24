@@ -39,7 +39,9 @@ export function Sidebar({ onOpenAddSubject, onOpenAuth }: SidebarProps) {
           <BookOpenCheck className="h-4 w-4" />
         </div>
         <div>
-          <p className="text-sm font-bold leading-tight text-slate-900">공부방</p>
+          <p className="text-sm font-bold leading-tight text-slate-900">
+            공부방
+          </p>
           <p className="text-[11px] text-slate-400">모듈형 학습 플랫폼</p>
         </div>
       </div>
@@ -55,8 +57,7 @@ export function Sidebar({ onOpenAddSubject, onOpenAuth }: SidebarProps) {
                 : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
             }`}
           >
-            <Home className="h-4 w-4 text-slate-500" />
-            홈
+            <Home className="h-4 w-4 text-slate-500" />홈
           </Link>
 
           {/* Dynamic Subjects from Registry/State */}

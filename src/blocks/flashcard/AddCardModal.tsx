@@ -10,8 +10,8 @@ interface AddCardModalProps {
   defaultBlockId?: string;
 }
 
-export function AddCardModal(props:AddCardModalProps){
- return props.open?<CardForm {...props}/>:null
+export function AddCardModal(props: AddCardModalProps) {
+  return props.open ? <CardForm {...props} /> : null;
 }
 function CardForm({
   open,
@@ -26,16 +26,20 @@ function CardForm({
   );
 
   const resolveInitialSubject = () =>
-    defaultSubjectId &&
-    flashcardSubjects.some((s) => s.id === defaultSubjectId)
+    defaultSubjectId && flashcardSubjects.some((s) => s.id === defaultSubjectId)
       ? defaultSubjectId
-      : flashcardSubjects[0]?.id ?? '';
+      : (flashcardSubjects[0]?.id ?? '');
 
   const [subjectId, setSubjectId] = useState(resolveInitialSubject);
-  const [blockId, setBlockId] = useState(()=>{
- const blocks=flashcardSubjects.find(s=>s.id===subjectId)?.blocks.filter(b=>b.type==='flashcard')??[]
- return blocks.find(b=>b.id===defaultBlockId)?.id??blocks[0]?.id??''
- });
+  const [blockId, setBlockId] = useState(() => {
+    const blocks =
+      flashcardSubjects
+        .find((s) => s.id === subjectId)
+        ?.blocks.filter((b) => b.type === 'flashcard') ?? [];
+    return (
+      blocks.find((b) => b.id === defaultBlockId)?.id ?? blocks[0]?.id ?? ''
+    );
+  });
   const [front, setFront] = useState('');
   const [reading, setReading] = useState('');
   const [back, setBack] = useState('');

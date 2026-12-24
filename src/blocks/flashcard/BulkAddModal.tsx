@@ -145,7 +145,9 @@ function BulkAddForm({
                   </span>
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-slate-500 tabular-nums">
-                  {selected && <Check className="h-3.5 w-3.5 text-emerald-600" />}
+                  {selected && (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                  )}
                   {deck.cardCount}장
                 </span>
               </button>
@@ -158,17 +160,15 @@ function BulkAddForm({
             htmlFor="bulk-paste"
             className="mb-1 block text-xs leading-relaxed text-slate-600"
           >
-            한 줄에 카드 한 장입니다. 엑셀이나 구글 시트의 칸을 복사해 붙여 넣거나,{' '}
-            <strong>|</strong>로 나눠 적으세요.
+            한 줄에 카드 한 장입니다. 엑셀이나 구글 시트의 칸을 복사해 붙여
+            넣거나, <strong>|</strong>로 나눠 적으세요.
           </label>
           <textarea
             id="bulk-paste"
             rows={6}
             value={pasted}
             onChange={(e) => setPasted(e.target.value)}
-            placeholder={
-              '단어 | 뜻\n단어 | 읽기 | 뜻\n단어 | 읽기 | 뜻 | 예문'
-            }
+            placeholder={'단어 | 뜻\n단어 | 읽기 | 뜻\n단어 | 읽기 | 뜻 | 예문'}
             className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
           />
           {paste.skippedLines.length > 0 && (
@@ -183,7 +183,8 @@ function BulkAddForm({
 
       {deckError && mode === 'deck' && (
         <p role="alert" className="text-xs text-rose-700">
-          자료를 불러오지 못했습니다. 인터넷 연결을 확인하고 페이지를 새로고침해 주세요.
+          자료를 불러오지 못했습니다. 인터넷 연결을 확인하고 페이지를 새로고침해
+          주세요.
         </p>
       )}
       {mode === 'deck' && selectedDeck && !deckCards && !deckError && (

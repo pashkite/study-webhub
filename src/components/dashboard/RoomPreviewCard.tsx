@@ -10,7 +10,10 @@ export function RoomPreviewCard() {
   const nextTier = getNextHouseTier(data.room.tierId);
 
   const progressPercent = nextTier
-    ? Math.min(100, Math.round((data.economy.coins / nextTier.upgradeCost) * 100))
+    ? Math.min(
+        100,
+        Math.round((data.economy.coins / nextTier.upgradeCost) * 100)
+      )
     : 100;
 
   return (

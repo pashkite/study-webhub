@@ -1,4 +1,4 @@
-import {useClock} from '../../core/useClock'
+import { useClock } from '../../core/useClock';
 import { Sprout } from 'lucide-react';
 import { getRecentDateKeys, getTodayKey } from '../../core/date';
 import { calculateStudyStreak } from '../../core/economy';
