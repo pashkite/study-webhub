@@ -185,7 +185,7 @@ interface AppContextValue {
   deleteQuizQuestion: (questionId: string) => void;
   recordQuizResult: (subjectId: string, blockId: string, score: number) => void;
   // Pomodoro
-  completePomodoroSession: () => void;
+  completePomodoroSession: (subjectId:string) => void;
   // Room & Economy
   buyFurniture: (furnitureId: string) => boolean;
   /** 보관 중인 가구를 빈자리에 꺼내고 instanceId를 돌려줍니다. */
@@ -751,7 +751,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [data.economy, pushToast, setData]
   );
 
-  const completePomodoroSession = useCallback(() => {
+  const completePomodoroSession = useCallback((subjectId:string) => {
     const today = getTodayKey();
     const nextSessionIndex =
       data.economy.lastPomodoroDate === today
@@ -768,6 +768,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return {
         ...prev,
         economy: reward.nextState,
+ progress:reward.awarded?{...prev.progress,sessions:[...prev.progress?.sessions??[],{subjectId,day:today,minutes:25}]}:prev.progress,
       };
     });
 

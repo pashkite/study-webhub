@@ -1,3 +1,4 @@
+import {Insights} from '../components/Insights'
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { AddCardModal } from '../blocks/flashcard/AddCardModal';
@@ -35,6 +36,7 @@ export function HomePage() {
         </div>
 
         <TodayReviewCard />
+        <Insights/>
         <SubjectModulesGrid
           onAddBlock={(subjectId) => setBlockModalSubjectId(subjectId)}
           onAddSubject={() => setAddSubjectOpen(true)}

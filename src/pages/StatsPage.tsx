@@ -1,3 +1,4 @@
+import {Insights} from '../components/Insights'
 import {useClock} from '../core/useClock'
 import { BookOpen, Coins, FileText, Flame } from 'lucide-react';
 import { StudyHeatmapCard } from '../components/dashboard/StudyHeatmapCard';
@@ -74,6 +75,7 @@ export function StatsPage() {
         })}
       </div>
 
+      <Insights full/>
       <StudyHeatmapCard days={140} />
     </div>
   );

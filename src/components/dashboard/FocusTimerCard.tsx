@@ -1,5 +1,5 @@
 import { RotateCcw } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState,useRef } from 'react';
 import { getTodayKey } from '../../core/date';
 import { useApp } from '../../store/AppContext';
 
@@ -10,6 +10,8 @@ export function FocusTimerCard() {
   const [secondsLeft, setSecondsLeft] = useState(POMODORO_SECONDS);
   const [running, setRunning] = useState(false);
 
+  const [subject,setSubject]=useState(data.subjects[0]?.id??'')
+ const deadline=useRef(0)
   const today = getTodayKey();
   const sessionsToday =
     data.economy.lastPomodoroDate === today
@@ -19,18 +21,18 @@ export function FocusTimerCard() {
   useEffect(() => {
     if (!running) return;
     const timer = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          setRunning(false);
-          completePomodoroSession();
-          return POMODORO_SECONDS;
-        }
-        return prev - 1;
-      });
+      const left=Math.ceil((deadline.current-Date.now())/1000)
+ if(left>0)setSecondsLeft(left)
+ else if(deadline.current){
+ deadline.current=0
+ setRunning(false)
+ setSecondsLeft(POMODORO_SECONDS)
+ completePomodoroSession(subject)
+ }
     }, 1000);
 
     return () => window.clearInterval(timer);
-  }, [running, completePomodoroSession]);
+  }, [running, completePomodoroSession,subject]);
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const secs = String(secondsLeft % 60).padStart(2, '0');
@@ -54,6 +56,7 @@ export function FocusTimerCard() {
         )}
       </div>
 
+      <select aria-label="집중 과목" disabled={running||secondsLeft!==POMODORO_SECONDS} value={subject} onChange={e=>setSubject(e.target.value)}><option value="">전체</option>{data.subjects.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>
       <p className="mt-3 text-center text-3xl font-bold tracking-tight tabular-nums text-slate-900">
         {mins}:{secs}
       </p>
@@ -61,7 +64,7 @@ export function FocusTimerCard() {
       <div className="mt-3.5 flex items-center justify-center gap-2">
         <button
           type="button"
-          onClick={() => setRunning(true)}
+          onClick={() => {deadline.current=Date.now()+secondsLeft*1000;setRunning(true)}}
           disabled={running}
           className="rounded-xl bg-slate-800 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-slate-900 disabled:opacity-45"
         >
