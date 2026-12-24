@@ -134,6 +134,8 @@ interface AppContextValue {
   passwordModalOpen: boolean;
   setPasswordModalOpen: (open: boolean) => void;
   signOut: () => Promise<void>;
+  /** 계정과 클라우드·이 기기의 학습 기록을 영구 삭제합니다. */
+  deleteAccount: () => Promise<AuthActionResult>;
   syncNow: () => Promise<void>;
   pullFromCloud: () => Promise<void>;
   // Subject & Block management
@@ -256,6 +258,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     lastSyncedAt,
     syncError,
     signOut,
+    deleteAccount,
     syncNow,
     pullFromCloud,
   } = useStudySync(pushToast, requestConfirm);
@@ -923,6 +926,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       passwordModalOpen,
       setPasswordModalOpen,
       signOut,
+      deleteAccount,
       syncNow,
       pullFromCloud,
       addSubject,
@@ -969,6 +973,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       passwordModalOpen,
       setPasswordModalOpen,
       signOut,
+      deleteAccount,
       syncNow,
       pullFromCloud,
       addSubject,
