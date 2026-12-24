@@ -35,7 +35,7 @@ export function RecentNotesList() {
                   >
                     <span className="truncate text-sm font-medium text-slate-800">
                       {subject ? `${subject.name} - ` : ''}
-                      {note.title}
+                      {note.title.trim() || '제목 없는 노트'}
                     </span>
                     <span className="shrink-0 text-xs text-slate-400">
                       {formatRelativeTimeKo(note.updatedAt)}

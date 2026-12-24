@@ -3,6 +3,7 @@ import {
   CloudDownload,
   CloudOff,
   CloudUpload,
+  KeyRound,
   Loader2,
   LogIn,
   LogOut,
@@ -43,6 +44,7 @@ export function SettingsPage() {
     signOut,
     syncNow,
     pullFromCloud,
+    setPasswordModalOpen,
   } = useApp();
   const [draftName, setDraftName] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -143,6 +145,14 @@ export function SettingsPage() {
               >
                 <CloudDownload className="h-3.5 w-3.5" />
                 클라우드에서 불러오기
+              </button>
+              <button
+                type="button"
+                onClick={() => setPasswordModalOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+                비밀번호 변경
               </button>
               <button
                 type="button"
