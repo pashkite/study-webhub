@@ -1,3 +1,4 @@
+import {useClock,useCardKeys} from '../core/useClock'
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -9,11 +10,11 @@ import { getLanguageMeta } from '../subjects/registry';
 
 export function ReviewSessionPage() {
   const { data, reviewFlashcard } = useApp();
-  const today = getTodayKey();
+  const now=useClock();const today=getTodayKey(new Date(now));
 
   const dueCards = useMemo(
-    () => getDueCards(data.flashcards, today),
-    [data.flashcards, today]
+    () => getDueCards(data.flashcards, today,now),
+    [data.flashcards, today,now]
   );
 
   const [flipped, setFlipped] = useState(false);
@@ -34,6 +35,7 @@ export function ReviewSessionPage() {
     setCompletedCount((c) => c + 1);
   };
 
+  useCardKeys(!!currentCard,flipped,()=>setFlipped(!flipped),handleRate)
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-center justify-between">
@@ -157,7 +159,7 @@ export function ReviewSessionPage() {
               >
                 <span className="text-sm font-semibold">모름</span>
                 <span className="mt-0.5 text-[11px]">
-                  {calculateNextIntervalDays(currentCard.intervalDays, 'unknown')}일 후
+                  10분 후
                 </span>
               </button>
               <button

@@ -1,3 +1,4 @@
+import {useClock} from '../core/useClock'
 import { BookOpen, Coins, FileText, Flame } from 'lucide-react';
 import { StudyHeatmapCard } from '../components/dashboard/StudyHeatmapCard';
 import { getTodayKey } from '../core/date';
@@ -7,7 +8,7 @@ import { useApp } from '../store/AppContext';
 
 export function StatsPage() {
   const { data } = useApp();
-  const today = getTodayKey();
+  const now=useClock();const today=getTodayKey(new Date(now));
   const streak = calculateStudyStreak(data.economy.dailyActivity, today);
   const dueCount = getDueCards(data.flashcards, today).length;
   const totalReviews = data.flashcards.reduce((sum, c) => sum + c.reviewCount, 0);

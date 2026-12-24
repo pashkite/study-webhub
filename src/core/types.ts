@@ -25,7 +25,8 @@ export interface FlashcardItem {
   reading?: string; // English IPA or Japanese furigana
   back: string;
   example?: string;
-  intervalDays: number; // 0, 1, 3, 7, 14
+  intervalDays: number;
+ dueAt?:string;
   nextReviewDate: string; // YYYY-MM-DD
   reviewCount: number;
   createdAt: string; // ISO string

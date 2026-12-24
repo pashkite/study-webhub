@@ -1,3 +1,4 @@
+import {useClock,useCardKeys} from '../../core/useClock'
 import {
   BookPlus,
   CheckCircle2,
@@ -23,7 +24,7 @@ export interface FlashcardBlockProps {
 
 export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
   const { data, reviewFlashcard, deleteFlashcard, requestConfirm } = useApp();
-  const today = getTodayKey();
+  const now=useClock();const today=getTodayKey(new Date(now));
 
   const subject = data.subjects.find((s) => s.id === subjectId);
   const readingToggleLabel = getLanguageMeta(subject).readingLabel;
@@ -37,8 +38,8 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
   );
 
   const dueCards = useMemo(
-    () => blockCards.filter((c) => isCardDue(c, today)),
-    [blockCards, today]
+    () => blockCards.filter((c) => isCardDue(c, today,now)),
+    [blockCards, today,now]
   );
 
   const [mode, setMode] = useState<'review' | 'list'>('review');
@@ -75,6 +76,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
     if (confirmed) deleteFlashcard(card.id);
   };
 
+  useCardKeys(!!currentCard&&mode==='review',flipped,()=>setFlipped(!flipped),handleRate)
   return (
     <div className="space-y-5">
       {/* Toolbar */}
@@ -248,7 +250,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                   >
                     <span className="text-sm font-semibold">모름</span>
                     <span className="mt-0.5 text-[11px] text-rose-600">
-                      {calculateNextIntervalDays(currentCard.intervalDays, 'unknown')}일 후
+                      10분 후
                     </span>
                   </button>
                   <button

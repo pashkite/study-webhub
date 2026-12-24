@@ -121,7 +121,7 @@ const isValidData: Check = shape({
       back: isString,
       reading: optional(isString),
       example: optional(isString),
-      intervalDays: isCount,
+      intervalDays: isCount,dueAt:optional(isDateTime),
       nextReviewDate: isDateKey,
       reviewCount: isCount,
       createdAt: isDateTime,
