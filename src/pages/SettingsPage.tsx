@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom';
 import { AuthModal } from '../components/auth/AuthModal';
 import { DeleteAccountModal } from '../components/auth/DeleteAccountModal';
 import { BackupSection } from '../components/settings/BackupSection';
+import { InstallSection } from '../components/settings/InstallSection';
 import { isPrivacyPolicyReady } from '../lib/privacyConfig';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
 import { useApp } from '../store/AppContext';
@@ -197,6 +198,8 @@ export function SettingsPage() {
           </div>
         )}
       </section>
+
+      <InstallSection />
 
       {/* Profile & Learning Preferences */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
