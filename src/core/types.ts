@@ -89,16 +89,22 @@ export interface EconomyState {
 export interface PlacedFurniture {
   instanceId: string;
   furnitureId: string;
+  /** 차지하는 칸 중 가장 안쪽 칸. 벽 장식은 x에 벽을 따라 놓인 위치를 저장합니다. */
   x: number;
   y: number;
-  /** 좌우로 뒤집혀 있는지 */
-  flipped?: boolean;
+  /** 90도 단위로 돌린 횟수(0~3) */
+  rotation: number;
+  /** 벽 장식이 걸린 벽 */
+  wall?: 'left' | 'right';
 }
 
 export interface RoomState {
   tierId: number; // 1..5
+  /** 보유한 가구. 같은 가구를 여러 개 가지면 id가 그만큼 들어 있습니다. */
   ownedFurnitureIds: string[];
   placed: PlacedFurniture[];
+  /** 배치 좌표 형식. 2부터 가구마다 크기가 있습니다. */
+  layoutVersion: number;
   wallStyleId: string;
   floorStyleId: string;
   /** 구매한 벽지와 바닥 */

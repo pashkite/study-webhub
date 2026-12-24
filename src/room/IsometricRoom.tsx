@@ -7,9 +7,26 @@ import {
 } from 'react';
 import type { PlacedFurniture, RoomState } from '../core/types';
 import { FurnitureSprite } from './PixelFurniture';
-import { getFurnitureById, getFurnitureLayer } from './furnitureCatalog';
+import { getFurnitureById } from './furnitureCatalog';
+import { getModelHeight } from './furnitureModels';
 import { getHouseTier } from './houseTiers';
-import { TILE_H, createRoomGeometry, toPoints, type Point } from './isometric';
+import {
+  getRoomViewBox,
+  polygon,
+  sortBackToFront,
+  toFloor,
+  toScreen,
+  toWall,
+  type Bounds,
+  type Point,
+} from './isometric';
+import {
+  getElevation,
+  getFootprint,
+  getLayer,
+  getSupport,
+  moveItem,
+} from './layout';
 import { RoomShell } from './RoomShell';
 import { getRoomStyle } from './roomStyles';
 
@@ -23,11 +40,14 @@ const ARROW_STEPS: Record<string, Point> = {
   ArrowRight: { x: 1, y: 0 },
 };
 
+type Target = Pick<PlacedFurniture, 'x' | 'y' | 'wall'>;
+
 interface RoomEditorHandlers {
+  /** 선택한 가구의 instanceId */
   selectedId: string | null;
-  onSelect: (furnitureId: string | null) => void;
-  /** 선택한 가구를 타일에 놓거나 옮깁니다. */
-  onPlace: (furnitureId: string, x: number, y: number) => void;
+  onSelect: (instanceId: string | null) => void;
+  onMove: (instanceId: string, target: Target) => void;
+  onRotate: (instanceId: string) => void;
 }
 
 interface IsometricRoomProps {
@@ -38,25 +58,17 @@ interface IsometricRoomProps {
 }
 
 interface DragState {
-  furnitureId: string;
+  item: PlacedFurniture;
   pointerId: number;
-  start: Point;
-  /** 누른 지점과 가구가 놓인 타일 중심의 차이 */
-  grabOffset: Point;
-  moved: boolean;
-  target: Point | null;
+  startClient: Point;
+  startPoint: Point;
+  target: Target | null;
 }
 
-/** 2:1 아이소메트릭 도트 방. 하나의 SVG라서 크기에 맞춰 함께 확대·축소됩니다. */
+/** 아이소메트릭 방. 하나의 SVG라서 크기에 맞춰 함께 확대·축소됩니다. */
 export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
   const tier = getHouseTier(room.tierId);
-  const cols = tier.width;
-  const rows = tier.height;
-  const geometry = createRoomGeometry(cols, rows);
-  const { project } = geometry;
-
   const svgRef = useRef<SVGSVGElement>(null);
-  const [hovered, setHovered] = useState<Point | null>(null);
   const [drag, setDrag] = useState<DragState | null>(null);
 
   // 가구를 짚었을 때만 화면 스크롤을 막아 터치로 끌 수 있게 합니다.
@@ -73,161 +85,188 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
   }, [editable]);
 
   const selectedId = editor?.selectedId ?? null;
-  const selectedPlaced = room.placed.find((p) => p.furnitureId === selectedId);
-  const isPlacingNew = selectedId !== null && !selectedPlaced;
 
-  // 러그처럼 바닥에 까는 가구를 먼저, 나머지는 뒤에서 앞 순서로 그립니다.
-  const sorted = room.placed
-    .filter((p) => p.x < cols && p.y < rows)
-    .sort((a, b) => {
-      const floorA = getFurnitureLayer(a.furnitureId) === 'floor' ? 0 : 1;
-      const floorB = getFurnitureLayer(b.furnitureId) === 'floor' ? 0 : 1;
-      return floorA - floorB || a.x + a.y - (b.x + b.y);
-    });
+  // 끄는 동안에는 놓을 수 있는 자리면 옮긴 모습을, 아니면 빨간 자리 표시를 보여줍니다.
+  const preview = drag?.target
+    ? moveItem(room.placed, drag.item.instanceId, drag.target, tier)
+    : null;
+  const placed = preview ?? room.placed;
+  const blockedItem =
+    drag?.target && !preview ? { ...drag.item, ...drag.target } : null;
 
-  const toRoomPoint = (e: PointerEvent): Point => {
+  const toPoint = (e: PointerEvent): Point => {
     const matrix = svgRef.current?.getScreenCTM()?.inverse();
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix);
     return { x: p.x, y: p.y };
   };
 
-  const tileCenter = (tile: Point): Point => {
-    const top = project(tile.x, tile.y);
-    return { x: top.x, y: top.y + TILE_H / 2 };
+  const getTarget = (item: PlacedFurniture, from: Point, to: Point): Target => {
+    if (item.wall) {
+      const { w } = getFootprint(item.furnitureId, item.rotation);
+      const start = toWall(from);
+      const end = toWall(to);
+      const grabbed =
+        start.wall === item.wall ? start.t - item.x : w / 2;
+      return { x: Math.round(end.t - grabbed), y: 0, wall: end.wall };
+    }
+    const start = toFloor(from);
+    const end = toFloor(to);
+    return {
+      x: Math.round(item.x + end.x - start.x),
+      y: Math.round(item.y + end.y - start.y),
+    };
   };
 
-  const handleFurnitureDown = (e: PointerEvent, item: PlacedFurniture) => {
+  const handlePointerDown = (e: PointerEvent, item: PlacedFurniture) => {
     if (e.button !== 0) return;
     e.stopPropagation();
     svgRef.current?.setPointerCapture(e.pointerId);
-    const point = toRoomPoint(e);
-    const center = tileCenter(item);
     setDrag({
-      furnitureId: item.furnitureId,
+      item,
       pointerId: e.pointerId,
-      start: { x: e.clientX, y: e.clientY },
-      grabOffset: { x: point.x - center.x, y: point.y - center.y },
-      moved: false,
+      startClient: { x: e.clientX, y: e.clientY },
+      startPoint: toPoint(e),
       target: null,
     });
   };
 
   const handlePointerMove = (e: PointerEvent) => {
-    const point = toRoomPoint(e);
-    if (!drag) {
-      setHovered(geometry.tileAt(point));
-      return;
-    }
-    if (e.pointerId !== drag.pointerId) return;
+    if (!drag || e.pointerId !== drag.pointerId) return;
     const distance = Math.hypot(
-      e.clientX - drag.start.x,
-      e.clientY - drag.start.y
+      e.clientX - drag.startClient.x,
+      e.clientY - drag.startClient.y
     );
-    if (!drag.moved && distance < DRAG_THRESHOLD) return;
-    if (!drag.moved) editor?.onSelect(drag.furnitureId);
-    setDrag({
-      ...drag,
-      moved: true,
-      target: geometry.tileAt({
-        x: point.x - drag.grabOffset.x,
-        y: point.y - drag.grabOffset.y,
-      }),
-    });
+    if (!drag.target && distance < DRAG_THRESHOLD) return;
+    if (!drag.target) editor?.onSelect(drag.item.instanceId);
+    setDrag({ ...drag, target: getTarget(drag.item, drag.startPoint, toPoint(e)) });
   };
 
   const handlePointerUp = (e: PointerEvent) => {
     if (!editor) return;
-    if (drag) {
-      if (e.pointerId !== drag.pointerId) return;
-      if (!drag.moved) {
-        editor.onSelect(
-          drag.furnitureId === selectedId ? null : drag.furnitureId
-        );
-      } else if (drag.target) {
-        editor.onPlace(drag.furnitureId, drag.target.x, drag.target.y);
+    if (!drag) {
+      // 빈 곳을 누르면 선택한 가구를 그 자리로 옮깁니다.
+      const selected = room.placed.find((p) => p.instanceId === selectedId);
+      if (!selected) return;
+      const { w, d } = getFootprint(selected.furnitureId, selected.rotation);
+      const point = toPoint(e);
+      if (selected.wall) {
+        const { wall, t } = toWall(point);
+        editor.onMove(selected.instanceId, { x: Math.round(t - w / 2), y: 0, wall });
+      } else {
+        const cell = toFloor(point);
+        editor.onMove(selected.instanceId, {
+          x: Math.round(cell.x - w / 2),
+          y: Math.round(cell.y - d / 2),
+        });
       }
-      setDrag(null);
       return;
     }
-    const tile = geometry.tileAt(toRoomPoint(e));
-    if (tile && selectedId) editor.onPlace(selectedId, tile.x, tile.y);
+    if (e.pointerId !== drag.pointerId) return;
+    const { instanceId } = drag.item;
+    if (!drag.target) {
+      editor.onSelect(instanceId === selectedId ? null : instanceId);
+    } else if (preview) {
+      editor.onMove(instanceId, drag.target);
+    }
+    setDrag(null);
   };
 
   const handleKeyDown = (e: KeyboardEvent, item: PlacedFurniture) => {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      editor?.onSelect(
-        item.furnitureId === selectedId ? null : item.furnitureId
-      );
+      editor?.onSelect(item.instanceId === selectedId ? null : item.instanceId);
+      return;
+    }
+    if (item.instanceId !== selectedId) return;
+    if (e.key === 'r' || e.key === 'R') {
+      editor?.onRotate(item.instanceId);
       return;
     }
     const step = ARROW_STEPS[e.key];
-    if (!step || item.furnitureId !== selectedId) return;
+    if (!step) return;
     e.preventDefault();
-    const x = item.x + step.x;
-    const y = item.y + step.y;
-    if (x >= 0 && y >= 0 && x < cols && y < rows) {
-      editor?.onPlace(item.furnitureId, x, y);
+    if (item.wall) {
+      // 왼쪽 벽은 화면 왼쪽으로 갈수록 칸 번호가 커집니다.
+      const forward = item.wall === 'left' ? -1 : 1;
+      editor?.onMove(item.instanceId, {
+        ...item,
+        x: item.x + (step.x + step.y) * forward,
+      });
+    } else {
+      editor?.onMove(item.instanceId, {
+        x: item.x + step.x,
+        y: item.y + step.y,
+      });
     }
   };
 
-  const renderSprite = (item: {
-    furnitureId: string;
-    x: number;
-    y: number;
-    flipped?: boolean;
-  }) => {
-    const p = project(item.x, item.y);
+  const getBounds = (item: PlacedFurniture): Bounds => {
+    const { w, d } = getFootprint(item.furnitureId, item.rotation);
+    const z0 = getElevation(item, placed);
+    const catalog = getFurnitureById(item.furnitureId);
+    // 위에 소품이 올라가는 가구는 윗면까지만 높이로 봅니다.
+    const hasItemsOnTop = placed.some(
+      (p) => getSupport(p, placed)?.instanceId === item.instanceId
+    );
+    const height =
+      hasItemsOnTop && catalog?.surface !== undefined
+        ? catalog.surface
+        : getModelHeight(item.furnitureId);
+    return { x0: item.x, x1: item.x + w, y0: item.y, y1: item.y + d, z0, z1: z0 + height };
+  };
+
+  const inLayer = (...layers: string[]) =>
+    placed.filter((p) => layers.includes(getLayer(p.furnitureId)));
+  const drawOrder = [
+    ...inLayer('floor'),
+    ...inLayer('wall'),
+    ...sortBackToFront(inLayer('object', 'small'), getBounds),
+  ];
+
+  const getTransform = (item: PlacedFurniture) => {
+    if (item.wall) {
+      const z = getFurnitureById(item.furnitureId)?.mountHeight ?? 0;
+      const p =
+        item.wall === 'left' ? toScreen(0, item.x, z) : toScreen(item.x, 0, z);
+      return `translate(${p.x} ${p.y})`;
+    }
+    const p = toScreen(item.x, item.y, getElevation(item, placed));
+    return `translate(${p.x} ${p.y})`;
+  };
+
+  const renderOutline = (item: PlacedFurniture, color: string) => {
+    const { w, d } = getFootprint(item.furnitureId, item.rotation);
+    const { x, y } = item;
+    let points: string;
+    if (item.wall) {
+      const z0 = getFurnitureById(item.furnitureId)?.mountHeight ?? 0;
+      const z1 = z0 + getModelHeight(item.furnitureId);
+      const at = (t: number, z: number): [number, number, number] =>
+        item.wall === 'left' ? [0, t, z] : [t, 0, z];
+      points = polygon([at(x, z1), at(x + w, z1), at(x + w, z0), at(x, z0)]);
+    } else {
+      const z = getElevation(item, placed);
+      points = polygon([[x, y, z], [x + w, y, z], [x + w, y + d, z], [x, y + d, z]]);
+    }
     return (
-      <g
-        transform={
-          item.flipped
-            ? `translate(${p.x + 32} ${p.y - 26}) scale(-1 1)`
-            : `translate(${p.x - 32} ${p.y - 26})`
-        }
-      >
-        <FurnitureSprite furnitureId={item.furnitureId} />
-      </g>
+      <polygon
+        points={points}
+        fill={color}
+        fillOpacity="0.28"
+        stroke={color}
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+        pointerEvents="none"
+      />
     );
   };
 
-  const renderTileOutline = (tile: Point, color: string) => (
-    <polygon
-      points={toPoints([
-        project(tile.x, tile.y),
-        project(tile.x + 1, tile.y),
-        project(tile.x + 1, tile.y + 1),
-        project(tile.x, tile.y + 1),
-      ])}
-      fill={color}
-      fillOpacity="0.3"
-      stroke={color}
-      strokeWidth="1.5"
-      pointerEvents="none"
-    />
-  );
-
-  // 놓일 자리를 미리 보여 줄 가구와 타일
-  const previewTile = drag?.moved ? drag.target : selectedId ? hovered : null;
-  const previewId = drag?.moved ? drag.furnitureId : selectedId;
-  const previewSource = room.placed.find((p) => p.furnitureId === previewId);
-  const showGhost = drag?.moved || isPlacingNew;
-  const occupied =
-    previewTile !== null &&
-    previewId !== null &&
-    room.placed.some(
-      (p) =>
-        p.furnitureId !== previewId &&
-        p.x === previewTile.x &&
-        p.y === previewTile.y &&
-        getFurnitureLayer(p.furnitureId) === getFurnitureLayer(previewId)
-    );
+  const isDragging = Boolean(drag?.target);
 
   return (
     <svg
       ref={svgRef}
-      viewBox={`0 0 ${geometry.width} ${geometry.height}`}
-      shapeRendering="crispEdges"
+      viewBox={getRoomViewBox(tier.width, tier.height)}
       role={editor ? 'group' : 'img'}
       aria-label={`${tier.name} 방`}
       className="mx-auto block h-auto w-full select-none"
@@ -235,57 +274,68 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
       onPointerMove={editor ? handlePointerMove : undefined}
       onPointerUp={editor ? handlePointerUp : undefined}
       onPointerCancel={editor ? () => setDrag(null) : undefined}
-      onPointerLeave={editor ? () => setHovered(null) : undefined}
     >
+      <defs>
+        <radialGradient id="lamp-glow">
+          <stop offset="0" stopColor="#FFE9A8" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#FFE9A8" stopOpacity="0" />
+        </radialGradient>
+      </defs>
       <RoomShell
         tier={tier}
-        geometry={geometry}
         wall={getRoomStyle('wall', room.wallStyleId, tier)}
         floor={getRoomStyle('floor', room.floorStyleId, tier)}
       />
 
-      {selectedPlaced && !drag?.moved && renderTileOutline(selectedPlaced, '#3B82F6')}
-      {previewTile &&
-        renderTileOutline(
-          previewTile,
-          occupied && isPlacingNew ? '#EF4444' : '#3B82F6'
-        )}
-
-      {sorted.map((item) => {
+      {drawOrder.map((item) => {
         const name = getFurnitureById(item.furnitureId)?.name ?? '가구';
-        const isDragged = drag?.moved && drag.furnitureId === item.furnitureId;
+        const isSelected = item.instanceId === selectedId;
+        const layer = getLayer(item.furnitureId);
+        const { w, d } = getFootprint(item.furnitureId, item.rotation);
         return (
-          <g
-            key={item.instanceId}
-            opacity={isDragged ? 0.35 : 1}
-            // 새 가구를 놓는 중에는 앞 가구에 가려진 타일도 누를 수 있게 합니다.
-            pointerEvents={editor && !isPlacingNew ? undefined : 'none'}
-            {...(editor && {
-              'data-furniture': true,
-              role: 'button',
-              tabIndex: 0,
-              'aria-label': `${name} 선택`,
-              'aria-pressed': item.furnitureId === selectedId,
-              onPointerDown: (e: PointerEvent) => handleFurnitureDown(e, item),
-              onKeyDown: (e: KeyboardEvent) => handleKeyDown(e, item),
-              className: 'cursor-grab outline-none focus-visible:opacity-70',
-            })}
-          >
-            <title>{name}</title>
-            {renderSprite(item)}
+          <g key={item.instanceId}>
+            {isSelected && renderOutline(item, '#3B82F6')}
+            <g
+              transform={getTransform(item)}
+              opacity={
+                isDragging && drag?.item.instanceId === item.instanceId ? 0.8 : 1
+              }
+              {...(editor && {
+                'data-furniture': item.furnitureId,
+                role: 'button',
+                tabIndex: 0,
+                'aria-label': `${name} 선택`,
+                'aria-pressed': isSelected,
+                onPointerDown: (e: PointerEvent) => handlePointerDown(e, item),
+                onKeyDown: (e: KeyboardEvent) => handleKeyDown(e, item),
+                className: 'cursor-grab outline-none focus-visible:opacity-70',
+              })}
+            >
+              <title>{name}</title>
+              {(layer === 'object' || layer === 'small') && (
+                <polygon
+                  points={polygon([
+                    [0.04, 0.04],
+                    [w + 0.12, 0.04],
+                    [w + 0.12, d + 0.12],
+                    [0.04, d + 0.12],
+                  ])}
+                  fill="#2B1D10"
+                  opacity={layer === 'small' ? 0.08 : 0.13}
+                />
+              )}
+              <FurnitureSprite
+                furnitureId={item.furnitureId}
+                // 왼쪽 벽에서는 오른쪽을 바라보도록 한 번 돌립니다.
+                rotation={item.wall === 'left' ? 1 : item.rotation}
+                litFromRight={item.wall === 'left'}
+              />
+            </g>
           </g>
         );
       })}
 
-      {showGhost && previewTile && previewId && !(occupied && isPlacingNew) && (
-        <g opacity="0.7" pointerEvents="none">
-          {renderSprite({
-            furnitureId: previewId,
-            ...previewTile,
-            flipped: previewSource?.flipped,
-          })}
-        </g>
-      )}
+      {blockedItem && renderOutline(blockedItem, '#EF4444')}
     </svg>
   );
 }

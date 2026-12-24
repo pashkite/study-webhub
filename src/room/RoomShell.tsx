@@ -1,226 +1,264 @@
 import { useState } from 'react';
 import type { HouseTier } from './houseTiers';
-import { SLAB_H, WALL_H, toPoints, type RoomGeometry } from './isometric';
+import {
+  SLAB_HEIGHT,
+  WALL_HEIGHT as H,
+  WALL_THICKNESS as T,
+  polygon,
+  shade,
+  toScreen,
+} from './isometric';
+import { getWindowSpan } from './layout';
 import type { RoomStyle } from './roomStyles';
 
-const OUTLINE = '#64748B';
-const BRICK_ROWS = 7;
+const BRICK_HEIGHT = 0.45;
+const WINDOW_BOTTOM = 2.1;
+const WINDOW_TOP = 4.4;
+const TRIM = '#FFFFFF';
 
 interface RoomShellProps {
   tier: HouseTier;
-  geometry: RoomGeometry;
   wall: RoomStyle;
   floor: RoomStyle;
 }
 
-/** 시간대에 따라 창밖 하늘이 달라집니다. */
-function getSky(hour: number): { top: string; bottom: string; night: boolean } {
+/** 시간대에 따라 창밖 하늘과 바닥에 드는 빛이 달라집니다. */
+function getSky(hour: number) {
   if (hour >= 6 && hour < 17) {
-    return { top: '#BAE0FD', bottom: '#E8F5FF', night: false };
+    return { top: '#A9D8F5', bottom: '#E3F4FD', light: '#FFF6D6', night: false };
   }
   if (hour >= 17 && hour < 20) {
-    return { top: '#F9B48A', bottom: '#FCE0B8', night: false };
+    return { top: '#F3A683', bottom: '#FBDDAE', light: '#FFC98F', night: false };
   }
-  return { top: '#1E2A4A', bottom: '#33456F', night: true };
+  return { top: '#22305A', bottom: '#4A5C8C', light: '#B9C8F0', night: true };
 }
 
-/** 벽, 창문, 바닥, 받침을 그립니다. */
-export function RoomShell({ tier, geometry, wall, floor }: RoomShellProps) {
-  const { width: cols, height: rows } = tier;
-  const { project } = geometry;
+function range(count: number): number[] {
+  return Array.from({ length: Math.max(0, Math.floor(count)) }, (_, i) => i);
+}
 
-  // 벽 위의 위치: side별 가로 방향(t: 타일 단위)과 높이(lift)
-  const onLeft = (t: number, lift: number) => project(0, t, lift);
-  const onRight = (t: number, lift: number) => project(t, 0, lift);
-
-  const renderWall = (
-    at: typeof onLeft,
-    length: number,
-    fill: string,
-    side: string
-  ) => (
-    <g key={side}>
-      <polygon
-        points={toPoints([at(0, WALL_H), at(length, WALL_H), at(length, 0), at(0, 0)])}
-        fill={fill}
-      />
-      {wall.pattern === 'stripe' &&
-        Array.from({ length: length * 2 }, (_, i) => i / 2).map((t) => (
-          <polygon
-            key={t}
-            points={toPoints([
-              at(t, WALL_H),
-              at(t + 0.25, WALL_H),
-              at(t + 0.25, 0),
-              at(t, 0),
-            ])}
-            fill={wall.accent}
-          />
-        ))}
-      {wall.pattern === 'brick' &&
-        Array.from({ length: BRICK_ROWS }, (_, row) => {
-          const h = WALL_H / BRICK_ROWS;
-          const start = at(0, row * h);
-          const end = at(length, row * h);
-          return (
-            <g key={row} stroke={wall.accent} strokeWidth="1">
-              <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} />
-              {Array.from({ length: length * 2 }, (_, i) => {
-                const t = i / 2 + (row % 2 === 0 ? 0.25 : 0);
-                const low = at(t, row * h);
-                const high = at(t, (row + 1) * h);
-                return (
-                  <line key={i} x1={low.x} y1={low.y} x2={high.x} y2={high.y} />
-                );
-              })}
-            </g>
-          );
-        })}
-      {/* 걸레받이 */}
-      <polygon
-        points={toPoints([at(0, 6), at(length, 6), at(length, 0), at(0, 0)])}
-        fill="#FFFFFF"
-        opacity="0.75"
-      />
-      <polygon
-        points={toPoints([at(0, WALL_H), at(length, WALL_H), at(length, 0), at(0, 0)])}
-        fill="none"
-        stroke={OUTLINE}
-        strokeWidth="1.5"
-      />
-    </g>
-  );
-
+/** 벽, 창문, 바닥을 그립니다. */
+export function RoomShell({ tier, wall, floor }: RoomShellProps) {
+  const cols = tier.width;
+  const rows = tier.height;
   const [sky] = useState(() => getSky(new Date().getHours()));
-  const winStart = Math.max(0.7, cols * 0.4);
-  const winEnd = winStart + 1.5;
-  const winMid = (winStart + winEnd) / 2;
-  const winTop = WALL_H - 14;
-  const winBottom = 32;
-  const winCenter = (winTop + winBottom) / 2;
 
-  const left = project(0, rows);
-  const bottom = project(cols, rows);
-  const right = project(cols, 0);
-  const drop = (p: { x: number; y: number }) => ({ x: p.x, y: p.y + SLAB_H });
+  type WallPoint = [t: number, z: number];
+  const sides = [
+    {
+      key: 'left',
+      length: rows,
+      fill: wall.primary,
+      points: (pts: WallPoint[]) =>
+        polygon(pts.map(([t, z]) => [0, t, z] as [number, number, number])),
+    },
+    {
+      key: 'right',
+      length: cols,
+      fill: wall.secondary,
+      points: (pts: WallPoint[]) =>
+        polygon(pts.map(([t, z]) => [t, 0, z] as [number, number, number])),
+    },
+  ];
+  const rect = (t0: number, t1: number, z0: number, z1: number): WallPoint[] => [
+    [t0, z1],
+    [t1, z1],
+    [t1, z0],
+    [t0, z0],
+  ];
+
+  const win = getWindowSpan(tier);
+  const w0 = win.start + 0.35;
+  const w1 = win.end - 0.35;
+  const wMid = (w0 + w1) / 2;
+  const zMid = (WINDOW_BOTTOM + WINDOW_TOP) / 2;
+  const onRight = sides[1].points;
+
+  const slabColor = shade(floor.secondary, -0.3);
 
   return (
     <g pointerEvents="none">
-      {renderWall(onLeft, rows, wall.primary, 'left')}
-      {renderWall(onRight, cols, wall.secondary, 'right')}
+      {sides.map(({ key, length, fill, points }) => (
+        <g key={key}>
+          <polygon points={points(rect(0, length, 0, H))} fill={fill} />
+          {wall.pattern === 'stripe' &&
+            range(length * 2).map((i) => (
+              <polygon
+                key={i}
+                points={points(rect(i / 2, i / 2 + 0.25, 0, H))}
+                fill={wall.accent}
+              />
+            ))}
+          {wall.pattern === 'brick' &&
+            range(H / BRICK_HEIGHT).flatMap((row) =>
+              range(length + 1).map((i) => {
+                const start = Math.max(0, i - (row % 2) * 0.5);
+                const end = Math.min(length, i + 1 - (row % 2) * 0.5);
+                if (end <= start) return null;
+                const z = row * BRICK_HEIGHT;
+                return (
+                  <polygon
+                    key={`${row}-${i}`}
+                    points={points(rect(start, end, z, z + BRICK_HEIGHT))}
+                    fill={(i * 7 + row * 3) % 5 === 0 ? shade(fill, 0.08) : 'none'}
+                    stroke={wall.accent}
+                    strokeWidth="0.6"
+                  />
+                );
+              })
+            )}
+          {/* 걸레받이 */}
+          <polygon points={points(rect(0, length, 0, 0.35))} fill={TRIM} />
+          <polygon
+            points={points(rect(0, length, 0.35, 0.4))}
+            fill={shade(fill, -0.14)}
+          />
+        </g>
+      ))}
 
       {/* 창문 */}
-      <g strokeLinejoin="round">
-        <polygon
-          points={toPoints([
-            onRight(winStart, winTop),
-            onRight(winEnd, winTop),
-            onRight(winEnd, winBottom),
-            onRight(winStart, winBottom),
-          ])}
-          fill={sky.top}
-        />
-        <polygon
-          points={toPoints([
-            onRight(winStart, winCenter),
-            onRight(winEnd, winCenter),
-            onRight(winEnd, winBottom),
-            onRight(winStart, winBottom),
-          ])}
-          fill={sky.bottom}
-        />
-        {sky.night &&
-          [0.25, 0.6, 1.1, 1.3].map((t, i) => {
-            const star = onRight(winStart + t, winTop - 6 - (i % 2) * 9);
-            return (
-              <rect key={t} x={star.x} y={star.y} width="2" height="2" fill="#FEF3C7" />
-            );
-          })}
-        <line
-          x1={onRight(winMid, winTop).x}
-          y1={onRight(winMid, winTop).y}
-          x2={onRight(winMid, winBottom).x}
-          y2={onRight(winMid, winBottom).y}
-          stroke="#FFFFFF"
-          strokeWidth="2.5"
-        />
-        <polygon
-          points={toPoints([
-            onRight(winStart, winTop),
-            onRight(winEnd, winTop),
-            onRight(winEnd, winBottom),
-            onRight(winStart, winBottom),
-          ])}
-          fill="none"
-          stroke="#FFFFFF"
-          strokeWidth="4"
-        />
-        <polygon
-          points={toPoints([
-            onRight(winStart - 0.07, winTop + 2),
-            onRight(winEnd + 0.07, winTop + 2),
-            onRight(winEnd + 0.07, winBottom - 2),
-            onRight(winStart - 0.07, winBottom - 2),
-          ])}
-          fill="none"
-          stroke={OUTLINE}
-          strokeWidth="1"
-        />
-      </g>
-
-      {/* 바닥 */}
-      {Array.from({ length: cols * rows }, (_, i) => {
-        const x = i % cols;
-        const y = Math.floor(i / cols);
-        const corners = [
-          project(x, y),
-          project(x + 1, y),
-          project(x + 1, y + 1),
-          project(x, y + 1),
-        ];
-        const alternate =
-          floor.pattern === 'plank' ? y % 2 === 1 : (x + y) % 2 === 1;
-        return (
-          <polygon
-            key={i}
-            points={toPoints(corners)}
-            fill={alternate ? floor.secondary : floor.primary}
-            stroke={floor.pattern === 'plank' ? 'none' : floor.accent}
-            strokeWidth="0.75"
-          />
-        );
-      })}
-      {floor.pattern === 'plank' &&
-        Array.from({ length: rows * 3 + 1 }, (_, i) => {
-          const start = project(0, i / 3);
-          const end = project(cols, i / 3);
-          return (
-            <g key={i} stroke={floor.accent} strokeWidth="0.75">
-              <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} />
-              {i < rows * 3 &&
-                Array.from({ length: Math.ceil(cols / 2) }, (_, j) => {
-                  const t = j * 2 + ((i % 3) + 1) * 0.6;
-                  if (t >= cols) return null;
-                  const a = project(t, i / 3);
-                  const b = project(t, (i + 1) / 3);
-                  return <line key={j} x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
-                })}
-            </g>
-          );
-        })}
-
-      {/* 받침 */}
       <polygon
-        points={toPoints([left, bottom, drop(bottom), drop(left)])}
-        fill="#94A3B8"
-        stroke="#475569"
-        strokeWidth="1.2"
+        points={onRight(rect(w0 - 0.14, w1 + 0.14, WINDOW_BOTTOM - 0.14, WINDOW_TOP + 0.14))}
+        fill={TRIM}
+        stroke={shade(wall.secondary, -0.2)}
+        strokeWidth="0.6"
+      />
+      <polygon points={onRight(rect(w0, w1, zMid, WINDOW_TOP))} fill={sky.top} />
+      <polygon points={onRight(rect(w0, w1, WINDOW_BOTTOM, zMid))} fill={sky.bottom} />
+      {sky.night &&
+        [[0.3, 4.1], [0.8, 3.7], [1.6, 4.15], [2.0, 3.55]].map(([t, z]) => {
+          const p = toScreen(w0 + t, 0, z);
+          return <circle key={t} cx={p.x} cy={p.y} r="0.9" fill="#FEF3C7" />;
+        })}
+      <polygon points={onRight(rect(wMid - 0.05, wMid + 0.05, WINDOW_BOTTOM, WINDOW_TOP))} fill={TRIM} />
+      <polygon points={onRight(rect(w0, w1, zMid - 0.05, zMid + 0.05))} fill={TRIM} />
+      {/* 창턱 */}
+      <polygon
+        points={polygon([
+          [w0 - 0.25, 0, WINDOW_BOTTOM - 0.1],
+          [w1 + 0.25, 0, WINDOW_BOTTOM - 0.1],
+          [w1 + 0.25, 0.25, WINDOW_BOTTOM - 0.1],
+          [w0 - 0.25, 0.25, WINDOW_BOTTOM - 0.1],
+        ])}
+        fill={TRIM}
+        stroke={shade(wall.secondary, -0.2)}
+        strokeWidth="0.5"
+      />
+
+      {/* 벽 윗면과 옆면 */}
+      <polygon
+        points={polygon([
+          [0, 0, H],
+          [cols, 0, H],
+          [cols, -T, H],
+          [-T, -T, H],
+          [-T, rows, H],
+          [0, rows, H],
+        ])}
+        fill={shade(wall.primary, 0.55)}
+        stroke={shade(wall.secondary, -0.18)}
+        strokeWidth="0.5"
       />
       <polygon
-        points={toPoints([bottom, right, drop(right), drop(bottom)])}
-        fill="#64748B"
-        stroke="#475569"
-        strokeWidth="1.2"
+        points={polygon([
+          [cols, 0, H],
+          [cols, -T, H],
+          [cols, -T, -SLAB_HEIGHT],
+          [cols, 0, -SLAB_HEIGHT],
+        ])}
+        fill={shade(wall.secondary, -0.16)}
+      />
+      <polygon
+        points={polygon([
+          [0, rows, H],
+          [-T, rows, H],
+          [-T, rows, -SLAB_HEIGHT],
+          [0, rows, -SLAB_HEIGHT],
+        ])}
+        fill={shade(wall.primary, -0.08)}
+      />
+
+      {/* 바닥 */}
+      <polygon
+        points={polygon([[0, 0], [cols, 0], [cols, rows], [0, rows]])}
+        fill={floor.primary}
+      />
+      {floor.pattern === 'plank' &&
+        range(rows * 2).map((i) => {
+          const y = i / 2;
+          const joints = range(cols / 3 + 1)
+            .map((j) => j * 3 + ((i * 1.3) % 3))
+            .filter((x) => x > 0 && x < cols);
+          const edges = [0, ...joints, cols];
+          return edges.slice(0, -1).map((x, j) => (
+            <polygon
+              key={`${i}-${j}`}
+              points={polygon([
+                [x, y],
+                [edges[j + 1], y],
+                [edges[j + 1], y + 0.5],
+                [x, y + 0.5],
+              ])}
+              fill={(i + j * 2) % 3 === 0 ? floor.secondary : floor.primary}
+              stroke={floor.accent}
+              strokeWidth="0.35"
+            />
+          ));
+        })}
+      {floor.pattern === 'checker' &&
+        range(rows).flatMap((y) =>
+          range(cols).map((x) => (
+            <polygon
+              key={`${x}-${y}`}
+              points={polygon([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]])}
+              fill={(x + y) % 2 === 1 ? floor.secondary : floor.primary}
+              stroke={floor.accent}
+              strokeWidth="0.35"
+            />
+          ))
+        )}
+
+      {/* 벽 아래 그늘과 창으로 드는 빛 */}
+      <polygon
+        points={polygon([[0, 0], [cols, 0], [cols, 0.3], [0.3, 0.3], [0.3, rows], [0, rows]])}
+        fill="#3B2A1A"
+        opacity="0.08"
+      />
+      {[
+        [w0, wMid - 0.08],
+        [wMid + 0.08, w1],
+      ].map(([from, to]) => (
+        <polygon
+          key={from}
+          points={polygon([
+            [from + 0.3, 0.8],
+            [to + 0.3, 0.8],
+            [Math.min(cols, to + 1.3), 3.6],
+            [Math.min(cols, from + 1.3), 3.6],
+          ])}
+          fill={sky.light}
+          opacity={sky.night ? 0.14 : 0.42}
+        />
+      ))}
+
+      {/* 바닥 옆면 */}
+      <polygon
+        points={polygon([
+          [0, rows],
+          [cols, rows],
+          [cols, rows, -SLAB_HEIGHT],
+          [0, rows, -SLAB_HEIGHT],
+        ])}
+        fill={slabColor}
+      />
+      <polygon
+        points={polygon([
+          [cols, rows],
+          [cols, 0],
+          [cols, 0, -SLAB_HEIGHT],
+          [cols, rows, -SLAB_HEIGHT],
+        ])}
+        fill={shade(slabColor, -0.16)}
       />
     </g>
   );

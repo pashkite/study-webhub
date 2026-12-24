@@ -1,4 +1,5 @@
-import type { StudyAppData } from '../core/types';
+import type { RoomState, StudyAppData } from '../core/types';
+import { LAYOUT_VERSION, migrateRoom } from '../room/layout';
 import { createSeedData } from './seed';
 import { supabase } from './supabase';
 
@@ -38,6 +39,17 @@ export function syncMetaKey(ownerId: string | null): string {
   return `${stateKey(ownerId)}:sync`;
 }
 
+function normalizeRoom(
+  parsed: Partial<RoomState>,
+  fallback: RoomState
+): RoomState {
+  const room = { ...fallback, ...parsed };
+  const isOldLayout =
+    parsed.placed !== undefined &&
+    (parsed.layoutVersion ?? 1) < LAYOUT_VERSION;
+  return isOldLayout ? migrateRoom(room) : room;
+}
+
 export function normalizeStudyAppData(raw: unknown): StudyAppData {
   const fallback = createSeedData();
   if (!raw || typeof raw !== 'object') {
@@ -68,7 +80,7 @@ export function normalizeStudyAppData(raw: unknown): StudyAppData {
         : fallback.economy,
     room:
       parsed.room && typeof parsed.room === 'object'
-        ? { ...fallback.room, ...parsed.room }
+        ? normalizeRoom(parsed.room, fallback.room)
         : fallback.room,
     profile:
       parsed.profile && typeof parsed.profile === 'object'

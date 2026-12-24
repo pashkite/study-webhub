@@ -1,4 +1,6 @@
 import type { StudyAppData } from '../core/types';
+import { STARTER_FURNITURE_IDS } from '../room/furnitureCatalog';
+import { LAYOUT_VERSION, createStarterLayout } from '../room/layout';
 import { DEFAULT_STYLE_ID } from '../room/roomStyles';
 import { DEFAULT_PROFILE_NAME, INITIAL_SUBJECTS } from '../subjects/registry';
 
@@ -22,13 +24,9 @@ export function createSeedData(): StudyAppData {
     },
     room: {
       tierId: 1,
-      ownedFurnitureIds: ['desk', 'bed', 'lamp', 'memo_board'],
-      placed: [
-        { instanceId: 'init-desk', furnitureId: 'desk', x: 0, y: 1 },
-        { instanceId: 'init-lamp', furnitureId: 'lamp', x: 0, y: 0 },
-        { instanceId: 'init-bed', furnitureId: 'bed', x: 2, y: 0 },
-        { instanceId: 'init-memo', furnitureId: 'memo_board', x: 1, y: 0 },
-      ],
+      ownedFurnitureIds: [...STARTER_FURNITURE_IDS],
+      placed: createStarterLayout(),
+      layoutVersion: LAYOUT_VERSION,
       wallStyleId: DEFAULT_STYLE_ID,
       floorStyleId: DEFAULT_STYLE_ID,
       ownedStyleIds: [],
