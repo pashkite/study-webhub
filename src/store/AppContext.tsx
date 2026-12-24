@@ -3,9 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -22,11 +20,12 @@ import type {
   SubjectConfig,
 } from '../core/types';
 import { triggerHaptic } from '../lib/native';
-import { cloudRepository, studyRepository } from '../lib/repository';
+import { createSeedData } from '../lib/seed';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { getFurnitureById } from '../room/furnitureCatalog';
 import { getHouseTier, getNextHouseTier } from '../room/houseTiers';
 import { BLOCK_TYPE_REGISTRY } from '../subjects/registry';
+import { useStudySync, type CloudSyncStatus } from './useStudySync';
 
 export interface ToastNotice {
   id: number;
@@ -62,8 +61,6 @@ interface SaveNoteInput {
   title: string;
   content: string;
 }
-
-export type CloudSyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
 export interface AuthActionResult {
   error?: string;
@@ -143,21 +140,7 @@ function slugifyId(text: string, fallbackPrefix: string): string {
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<StudyAppData>(() => studyRepository.load());
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
-  const [user, setUser] = useState<User | null>(null);
-  const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
-  const [syncStatus, setSyncStatus] = useState<CloudSyncStatus>('local');
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
-  const [syncError, setSyncError] = useState<string | null>(null);
-
-  const dataRef = useRef<StudyAppData>(data);
-  const isHydratingCloudRef = useRef<boolean>(false);
-  const hydratedUserIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    dataRef.current = data;
-  }, [data]);
 
   const pushToast = useCallback(
     (message: string, tone: ToastNotice['tone'] = 'neutral') => {
@@ -174,125 +157,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const hydrateUserFromCloud = useCallback(
-    async (nextUser: User, showToast: boolean) => {
-      setSyncStatus('syncing');
-      setSyncError(null);
-      try {
-        const remote = await cloudRepository.fetchCloudState(nextUser.id);
-        if (remote) {
-          isHydratingCloudRef.current = true;
-          setData(remote.data);
-          studyRepository.save(remote.data);
-          setLastSyncedAt(remote.updatedAt);
-          setSyncStatus('synced');
-          if (showToast) {
-            pushToast('클라우드 학습 데이터를 불러왔습니다.');
-          }
-        } else {
-          const saved = await cloudRepository.saveCloudState(
-            nextUser.id,
-            dataRef.current
-          );
-          setLastSyncedAt(saved.updatedAt);
-          setSyncStatus('synced');
-          if (showToast) {
-            pushToast('현재 학습 데이터를 클라우드에 백업했습니다.');
-          }
-        }
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : '클라우드 동기화에 실패했습니다.';
-        setSyncStatus('error');
-        setSyncError(message);
-        pushToast(message, 'warning');
-      }
-    },
-    [pushToast]
-  );
-
-  // Listen to Supabase Auth session lifecycle
-  useEffect(() => {
-    if (!supabase) {
-      return;
-    }
-
-    let active = true;
-
-    const handleSessionUser = (sessionUser: User | null, showToast: boolean) => {
-      if (!active) return;
-      setUser(sessionUser);
-
-      if (!sessionUser) {
-        hydratedUserIdRef.current = null;
-        setSyncStatus('local');
-        setLastSyncedAt(null);
-        setSyncError(null);
-        return;
-      }
-
-      if (hydratedUserIdRef.current !== sessionUser.id) {
-        hydratedUserIdRef.current = sessionUser.id;
-        void hydrateUserFromCloud(sessionUser, showToast);
-      }
-    };
-
-    void supabase.auth.getSession().then(({ data: sessionData }) => {
-      if (!active) return;
-      handleSessionUser(sessionData.session?.user ?? null, false);
-      setAuthLoading(false);
-    });
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (!active) return;
-        const showToast = event === 'SIGNED_IN';
-        handleSessionUser(session?.user ?? null, showToast);
-        setAuthLoading(false);
-      }
-    );
-
-    return () => {
-      active = false;
-      authListener.subscription.unsubscribe();
-    };
-  }, [hydrateUserFromCloud]);
-
-  // Persist to LocalStorage immediately & debounce cloud sync when authenticated
-  useEffect(() => {
-    studyRepository.save(data);
-
-    if (!supabase || !user) return;
-    if (hydratedUserIdRef.current !== user.id) return;
-
-    if (isHydratingCloudRef.current) {
-      isHydratingCloudRef.current = false;
-      return;
-    }
-
-    setSyncStatus('syncing');
-    setSyncError(null);
-
-    const timer = window.setTimeout(() => {
-      void cloudRepository
-        .saveCloudState(user.id, data)
-        .then((saved) => {
-          setLastSyncedAt(saved.updatedAt);
-          setSyncStatus('synced');
-          setSyncError(null);
-        })
-        .catch((err) => {
-          const message =
-            err instanceof Error ? err.message : '클라우드 저장에 실패했습니다.';
-          setSyncStatus('error');
-          setSyncError(message);
-        });
-    }, 800);
-
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [data, user]);
+  const {
+    data,
+    setData,
+    user,
+    authLoading,
+    syncStatus,
+    lastSyncedAt,
+    syncError,
+    signOut,
+    syncNow,
+    pullFromCloud,
+  } = useStudySync(pushToast);
 
   const signInWithPassword = useCallback(
     async (email: string, password: string): Promise<AuthActionResult> => {
@@ -355,35 +231,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    pushToast('로그아웃되었습니다. 로컬 모드로 전환합니다.');
-  }, [pushToast]);
-
-  const syncNow = useCallback(async () => {
-    if (!supabase || !user) return;
-    setSyncStatus('syncing');
-    setSyncError(null);
-    try {
-      const saved = await cloudRepository.saveCloudState(user.id, dataRef.current);
-      setLastSyncedAt(saved.updatedAt);
-      setSyncStatus('synced');
-      pushToast('클라우드에 최신 상태를 저장했습니다.');
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : '클라우드 저장에 실패했습니다.';
-      setSyncStatus('error');
-      setSyncError(message);
-      pushToast(message, 'warning');
-    }
-  }, [user, pushToast]);
-
-  const pullFromCloud = useCallback(async () => {
-    if (!supabase || !user) return;
-    await hydrateUserFromCloud(user, true);
-  }, [user, hydrateUserFromCloud]);
-
   const addSubject = useCallback(
     (input: AddSubjectInput): SubjectConfig => {
       const baseId = slugifyId(input.name, 'subject');
@@ -420,7 +267,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pushToast(`'${newSubject.name}' 과목이 추가되었습니다.`);
       return newSubject;
     },
-    [data.subjects, pushToast]
+    [data.subjects, pushToast, setData]
   );
 
   const addBlockToSubject = useCallback(
@@ -455,7 +302,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pushToast(`'${title}' 블록이 추가되었습니다.`);
       return blockId;
     },
-    [data.subjects, pushToast]
+    [data.subjects, pushToast, setData]
   );
 
   const addFlashcard = useCallback(
@@ -483,7 +330,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pushToast('새 단어 카드가 추가되었습니다.');
       return newCard;
     },
-    [pushToast]
+    [pushToast, setData]
   );
 
   const reviewFlashcard = useCallback(
@@ -515,7 +362,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         duplicate: !previewReward.awarded,
       };
     },
-    [data.economy, pushToast]
+    [data.economy, pushToast, setData]
   );
 
   const deleteFlashcard = useCallback(
@@ -526,7 +373,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       pushToast('카드를 삭제했습니다.');
     },
-    [pushToast]
+    [pushToast, setData]
   );
 
   const saveNote = useCallback(
@@ -572,7 +419,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       return savedNote;
     },
-    [data.economy, pushToast]
+    [data.economy, pushToast, setData]
   );
 
   const deleteNote = useCallback(
@@ -583,7 +430,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }));
       pushToast('노트를 삭제했습니다.');
     },
-    [pushToast]
+    [pushToast, setData]
   );
 
   const recordQuizResult = useCallback(
@@ -621,7 +468,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         pushToast(`퀴즈 완료 (${score}점) · 오늘 보상은 이미 수령했습니다.`);
       }
     },
-    [data.economy, pushToast]
+    [data.economy, pushToast, setData]
   );
 
   const completePomodoroSession = useCallback(() => {
@@ -648,7 +495,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (previewReward.awarded) {
       pushToast(`집중 세션 완료! +${previewReward.coinsEarned} C`, 'reward');
     }
-  }, [data.economy, pushToast]);
+  }, [data.economy, pushToast, setData]);
 
   const buyFurniture = useCallback(
     (furnitureId: string): boolean => {
@@ -681,7 +528,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pushToast(`'${item.name}'을(를) 구매했습니다!`, 'reward');
       return true;
     },
-    [data.economy, data.room.ownedFurnitureIds, pushToast]
+    [data.economy, data.room.ownedFurnitureIds, pushToast, setData]
   );
 
   const placeFurniture = useCallback(
@@ -714,7 +561,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void triggerHaptic('light');
       return true;
     },
-    [data.room.ownedFurnitureIds, data.room.tierId]
+    [data.room.ownedFurnitureIds, data.room.tierId, setData]
   );
 
   const removeFurnitureAt = useCallback((x: number, y: number) => {
@@ -726,7 +573,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
     }));
     void triggerHaptic('light');
-  }, []);
+  }, [setData]);
 
   const upgradeHouseTier = useCallback((): boolean => {
     const nextTier = getNextHouseTier(data.room.tierId);
@@ -762,7 +609,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       'reward'
     );
     return true;
-  }, [data.economy, data.room.tierId, pushToast]);
+  }, [data.economy, data.room.tierId, pushToast, setData]);
 
   const updateProfile = useCallback((patch: Partial<StudyAppData['profile']>) => {
     setData((prev) => ({
@@ -772,13 +619,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         ...patch,
       },
     }));
-  }, []);
+  }, [setData]);
 
   const resetAllData = useCallback(() => {
-    const fresh = studyRepository.reset();
-    setData(fresh);
+    setData(createSeedData());
     pushToast('초기 시드 데이터로 복원되었습니다.');
-  }, [pushToast]);
+  }, [pushToast, setData]);
 
   const value = useMemo<AppContextValue>(
     () => ({
