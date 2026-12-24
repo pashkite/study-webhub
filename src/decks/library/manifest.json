@@ -1,0 +1,13 @@
+[
+{"id":"en_basic","title":"영어 기초 어휘","language":"en","cardCount":92},
+{"id":"en_practical","title":"영어 실전 회화","language":"en","cardCount":280},
+{"id":"en_toeic","title":"영어 토익 어휘","language":"en","cardCount":127},
+{"id":"en_gongmuwon","title":"영어 공무원 어휘","language":"en","cardCount":150},
+{"id":"en_idioms","title":"영어 필수 숙어","language":"en","cardCount":265},
+{"id":"ja_practical","title":"일본어 실전 회화","language":"ja","cardCount":275},
+{"id":"ja_n5","title":"일본어 JLPT N5","language":"ja","cardCount":75},
+{"id":"ja_n4","title":"일본어 JLPT N4","language":"ja","cardCount":78},
+{"id":"ja_n3","title":"일본어 JLPT N3","language":"ja","cardCount":73},
+{"id":"ja_n2","title":"일본어 JLPT N2","language":"ja","cardCount":84},
+{"id":"ja_n1","title":"일본어 JLPT N1","language":"ja","cardCount":83}
+]

@@ -1,0 +1,51 @@
+"""Run against a local build preview on port 4180."""
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
+    context = browser.new_context(viewport={"width": 375, "height": 812})
+    page = context.new_page()
+    page.set_default_timeout(6000)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    url = "http://localhost:4180/study/english/vocab"
+    def click(label):
+        page.get_by_text(label, exact=True).first.click()
+
+    page.goto(url)
+    page.wait_for_function("navigator.serviceWorker.controller !== null")
+    click("여러 장 추가")
+    click("영어 기초 어휘")
+    click("92장 추가")
+    click("여러 장 추가")
+    click("영어 기초 어휘")
+    page.get_by_text("모두 이미 있는 카드입니다.", exact=False).wait_for()
+    click("사전 검색")
+    search = page.get_by_label("사전 검색", exact=True)
+    search.fill("ABANDON")
+    click("abandon")
+    page.get_by_label("한국어 뜻").fill("포기하다")
+    click("확인 후 카드 추가")
+    click("전체 카드 (93)")
+    page.get_by_text("포기하다", exact=True).first.wait_for()
+    context.set_offline(True)
+    page.reload()
+    click("여러 장 추가")
+    click("사전 검색")
+    search.fill("abandon")
+    page.get_by_text("추가됨", exact=True).first.wait_for()
+    page.get_by_role("dialog").get_by_text("일본어",exact=True).click()
+    page.get_by_text("다시 시도").wait_for()
+    context.set_offline(False)
+    click("다시 시도")
+    search.fill("焼酎")
+    click("焼酎")
+    assert page.get_by_text("확인 후 카드 추가").is_disabled()
+    click("검색으로")
+    click("한자")
+    search.fill("一")
+    page.get_by_text("一", exact=True).first.wait_for()
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert not errors, errors
+    print("Deck, duplicate guard, dictionary edits, offline cache, retry and kanji passed")
+    browser.close()

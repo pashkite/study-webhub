@@ -41,13 +41,21 @@ async function openPage(request) {
 }
 
 /** 파일 이름에 내용 해시가 들어 있어 한 번 받은 파일은 다시 받지 않아도 됩니다. */
-async function openAsset(request, isFont) {
+async function openAsset(request, cacheOnFetch) {
   const cached = await caches.match(request, MATCH_OPTIONS);
   if (cached) return cached;
   const response = await fetch(request);
-  if (isFont && response.ok) {
-    const cache = await caches.open(FONT_CACHE);
-    await cache.put(request, response.clone());
+  if (cacheOnFetch && response.ok) {
+    try {
+      const cache = await caches.open(
+        new URL(request.url).pathname.endsWith('.woff2')
+          ? FONT_CACHE
+          : APP_CACHE
+      );
+      await cache.put(request, response.clone());
+    } catch {
+      /* A full cache must not prevent online lookup. */
+    }
   }
   return response;
 }
@@ -62,7 +70,13 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') {
     event.respondWith(openPage(request));
   } else if (url.pathname.startsWith('/assets/')) {
-    event.respondWith(openAsset(request, url.pathname.endsWith('.woff2')));
+    event.respondWith(
+      openAsset(
+        request,
+        url.pathname.endsWith('.woff2') ||
+          url.pathname.startsWith('/assets/lookup-')
+      )
+    );
   } else if (PRECACHE.includes(url.pathname)) {
     event.respondWith(
       fetch(request).catch(() => caches.match(request, MATCH_OPTIONS))
