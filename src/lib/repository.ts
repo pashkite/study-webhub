@@ -3,14 +3,17 @@ import { createSeedData } from './seed';
 import { supabase } from './supabase';
 
 /**
- * 저장소 추상화 인터페이스.
- * 로컬 캐시(LocalStorageRepository)와 클라우드 저장소(SupabaseRepository)를
- * 동일한 정규화 스키마로 관리합니다.
+ * 이 기기에 저장된 학습 데이터와 동기화 상태.
+ * 계정마다 따로 보관하므로 다른 계정의 데이터와 섞이지 않습니다.
  */
-export interface StudyRepository {
-  load(): StudyAppData;
-  save(data: StudyAppData): void;
-  reset(): StudyAppData;
+export interface LocalStudyCache {
+  /** 데이터 소유자. null이면 로그인하지 않은 로컬 모드 */
+  ownerId: string | null;
+  data: StudyAppData;
+  /** 아직 클라우드에 저장되지 않은 변경이 있는지 */
+  dirty: boolean;
+  /** 이 데이터가 기반한 클라우드 버전(updated_at) */
+  baseVersion: string | null;
 }
 
 export interface CloudStateSnapshot {
@@ -25,6 +28,15 @@ export interface KeyValueStorage {
 }
 
 const STORAGE_KEY = 'study-webhub:v1:state';
+const ACTIVE_USER_KEY = 'study-webhub:v1:active-user';
+
+function stateKey(ownerId: string | null): string {
+  return ownerId ? `${STORAGE_KEY}:user:${ownerId}` : STORAGE_KEY;
+}
+
+export function syncMetaKey(ownerId: string | null): string {
+  return `${stateKey(ownerId)}:sync`;
+}
 
 export function normalizeStudyAppData(raw: unknown): StudyAppData {
   const fallback = createSeedData();
@@ -76,51 +88,86 @@ function getDefaultStorage(): KeyValueStorage | null {
   return null;
 }
 
-export class LocalStorageRepository implements StudyRepository {
+export class LocalStorageRepository {
   private readonly storage: KeyValueStorage | null;
 
   constructor(storage: KeyValueStorage | null = getDefaultStorage()) {
     this.storage = storage;
   }
 
-  load(): StudyAppData {
-    if (!this.storage) {
-      return createSeedData();
-    }
-
+  /** 마지막으로 사용하던 캐시(로그인 계정 또는 로컬 모드)를 불러옵니다. */
+  loadActive(): LocalStudyCache {
+    let activeUserId: string | null = null;
     try {
-      const raw = this.storage.getItem(STORAGE_KEY);
-      if (!raw) {
-        const seed = createSeedData();
-        this.save(seed);
-        return seed;
-      }
-      return normalizeStudyAppData(JSON.parse(raw));
+      activeUserId = this.storage?.getItem(ACTIVE_USER_KEY) ?? null;
     } catch {
-      const seed = createSeedData();
-      this.save(seed);
-      return seed;
+      // Fall back to the guest cache
+    }
+    return (activeUserId && this.load(activeUserId)) || this.loadGuest();
+  }
+
+  loadGuest(): LocalStudyCache {
+    return (
+      this.load(null) ?? {
+        ownerId: null,
+        data: createSeedData(),
+        dirty: false,
+        baseVersion: null,
+      }
+    );
+  }
+
+  load(ownerId: string | null): LocalStudyCache | null {
+    if (!this.storage) return null;
+    try {
+      const raw = this.storage.getItem(stateKey(ownerId));
+      if (!raw) return null;
+      const data = normalizeStudyAppData(JSON.parse(raw));
+      const rawMeta = this.storage.getItem(syncMetaKey(ownerId));
+      // 동기화 정보가 없는 이전 버전 데이터는 유실을 막기 위해 미저장으로 취급합니다.
+      const meta = rawMeta ? JSON.parse(rawMeta) : null;
+      return {
+        ownerId,
+        data,
+        dirty: meta?.dirty !== false,
+        baseVersion:
+          typeof meta?.baseVersion === 'string' ? meta.baseVersion : null,
+      };
+    } catch {
+      return null;
     }
   }
 
-  save(data: StudyAppData): void {
+  save({ ownerId, data, dirty, baseVersion }: LocalStudyCache): void {
     if (!this.storage) return;
     try {
-      this.storage.setItem(STORAGE_KEY, JSON.stringify(data));
+      this.storage.setItem(stateKey(ownerId), JSON.stringify(data));
+      this.storage.setItem(
+        syncMetaKey(ownerId),
+        JSON.stringify({ dirty, baseVersion })
+      );
+      if (ownerId) {
+        this.storage.setItem(ACTIVE_USER_KEY, ownerId);
+      } else {
+        this.storage.removeItem(ACTIVE_USER_KEY);
+      }
     } catch {
       // Ignore quota errors gracefully
     }
   }
 
-  reset(): StudyAppData {
-    const seed = createSeedData();
-    if (this.storage) {
-      this.storage.removeItem(STORAGE_KEY);
-      this.save(seed);
+  remove(ownerId: string | null): void {
+    try {
+      this.storage?.removeItem(stateKey(ownerId));
+      this.storage?.removeItem(syncMetaKey(ownerId));
+    } catch {
+      // Storage unavailable
     }
-    return seed;
   }
 }
+
+/** 마지막으로 확인한 버전 이후 클라우드 데이터가 바뀌었을 때 발생합니다. */
+export class CloudConflictError extends Error {}
 
 export class SupabaseRepository {
   async fetchCloudState(userId: string): Promise<CloudStateSnapshot | null> {
@@ -142,38 +189,49 @@ export class SupabaseRepository {
 
     return {
       data: normalizeStudyAppData(data.data),
-      updatedAt: String(data.updated_at ?? new Date().toISOString()),
+      updatedAt: String(data.updated_at),
     };
   }
 
+  /**
+   * 클라우드가 baseVersion 그대로일 때만 저장합니다(null이면 행이 없을 때만).
+   * 그사이 바뀌었다면 덮어쓰지 않고 CloudConflictError를 던집니다.
+   */
   async saveCloudState(
     userId: string,
-    state: StudyAppData
+    state: StudyAppData,
+    baseVersion: string | null
   ): Promise<{ updatedAt: string }> {
     if (!supabase) {
       throw new Error('Supabase가 설정되지 않았습니다.');
     }
 
-    const { data, error } = await supabase
-      .from('user_study_states')
-      .upsert(
-        {
-          user_id: userId,
-          data: state,
-          schema_version: 1,
-        },
-        { onConflict: 'user_id' }
-      )
-      .select('updated_at')
-      .single();
+    const table = supabase.from('user_study_states');
+    const row = {
+      user_id: userId,
+      data: state,
+      schema_version: 1,
+      updated_at: new Date().toISOString(),
+    };
+    const { data, error } =
+      baseVersion === null
+        ? await table.insert(row).select('updated_at').maybeSingle()
+        : await table
+            .update(row)
+            .eq('user_id', userId)
+            .eq('updated_at', baseVersion)
+            .select('updated_at')
+            .maybeSingle();
 
+    // 23505: 다른 기기가 먼저 행을 만든 경우
+    if (error?.code === '23505' || (!error && !data)) {
+      throw new CloudConflictError('클라우드 데이터가 다른 곳에서 변경되었습니다.');
+    }
     if (error) {
       throw new Error(`클라우드 저장 실패: ${error.message}`);
     }
 
-    return {
-      updatedAt: String(data?.updated_at ?? new Date().toISOString()),
-    };
+    return { updatedAt: String(data!.updated_at) };
   }
 
   async deleteCloudState(userId: string): Promise<void> {
@@ -190,5 +248,5 @@ export class SupabaseRepository {
   }
 }
 
-export const studyRepository: StudyRepository = new LocalStorageRepository();
+export const studyRepository = new LocalStorageRepository();
 export const cloudRepository = new SupabaseRepository();
