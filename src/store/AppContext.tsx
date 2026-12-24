@@ -204,7 +204,7 @@ export interface AppContextValue {
   updateProfile: (patch: Partial<StudyAppData['profile']>) => void;
   resetAllData: () => void;
   /** 모든 학습 데이터를 백업 내용으로 바꿉니다. */
-  restoreData: (data: StudyAppData) => void;
+  restoreData: (data: StudyAppData) => Promise<void>;
 }
 
 
@@ -282,7 +282,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const {
-    data,
+    ready,data,
     restoreData,
     user,
     authLoading,
@@ -1084,6 +1084,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     ]
   );
 
+  if(!ready)return <p role="status">학습 기록 불러오는 중…</p>
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 

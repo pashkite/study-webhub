@@ -1,4 +1,4 @@
-import {studyRepository} from '../../lib/repository'
+import {durable as studyRepository} from '../../lib/durable'
 import { Download, Upload } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import {
@@ -43,7 +43,7 @@ export function BackupSection() {
         ].join('\n'),
         confirmLabel: '백업으로 바꾸기',
       });
-      if (confirmed) restoreData(backup.data);
+      if (confirmed) await restoreData(backup.data);
     } catch (err) {
       setErrorMessage(
         err instanceof BackupError
@@ -93,7 +93,7 @@ export function BackupSection() {
 
       {history.map(h=><button key={h.date} className={BUTTON_CLASS} onClick={async()=>{
  if(!confirm('현재 기록을 이 자동 백업으로 바꿀까요?'))return
- try{const backup=await readBackup(new File([JSON.stringify({app:'study-webhub',version:2,exportedAt:h.date,data:h.data})],'backup.json'));restoreData(backup.data)}
+ try{const backup=await readBackup(new File([JSON.stringify({app:'study-webhub',version:2,exportedAt:h.date,data:h.data})],'backup.json'));await restoreData(backup.data)}
  catch{setErrorMessage('복구 실패 · 저장 공간 및 파일을 확인하세요.')}
  }}>자동 백업 복구 · {new Date(h.date).toLocaleString()}</button>)}
       {errorMessage && (
@@ -103,7 +103,7 @@ export function BackupSection() {
         >
           {history.map(h=><button key={h.date} className={BUTTON_CLASS} onClick={async()=>{
  if(!confirm('현재 기록을 이 자동 백업으로 바꿀까요?'))return
- try{const backup=await readBackup(new File([JSON.stringify({app:'study-webhub',version:2,exportedAt:h.date,data:h.data})],'backup.json'));restoreData(backup.data)}
+ try{const backup=await readBackup(new File([JSON.stringify({app:'study-webhub',version:2,exportedAt:h.date,data:h.data})],'backup.json'));await restoreData(backup.data)}
  catch{setErrorMessage('복구 실패 · 저장 공간 및 파일을 확인하세요.')}
  }}>자동 백업 복구 · {new Date(h.date).toLocaleString()}</button>)}
       {errorMessage}

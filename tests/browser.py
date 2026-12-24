@@ -23,7 +23,14 @@ with sync_playwright() as playwright:
             {"name":name, "mimeType":"application/octet-stream", "buffer":buf})
         click("1개 추가")
     def state():
-        return page.evaluate("JSON.parse(localStorage.getItem('study-webhub:v1:state'))")
+        return page.evaluate('''() => new Promise((resolve,reject)=>{
+ const db=indexedDB.open("study-webhub")
+ db.onsuccess=()=>{
+ const request=db.result.transaction("states").objectStore("states").get("study-webhub:v1:state")
+ request.onsuccess=()=>resolve(request.result.cache.data)
+ request.onerror=()=>reject(request.error)
+ }
+ })''')
     go("/")
     page.get_by_text("오늘의 학습").wait_for()
     page.wait_for_function("navigator.serviceWorker.controller !== null")
@@ -117,7 +124,7 @@ with sync_playwright() as playwright:
     other.locator("[data-furniture=chair]").first.wait_for(timeout=3000)
     other.close()
     print("subject/card CRUD, restore, furniture and tab propagation passed")
-    page.evaluate("() => {Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')}}")
+    page.evaluate("() => {IDBDatabase.prototype.transaction=()=>{throw new DOMException('full','QuotaExceededError')}}")
     click("방 관리 · 퀘스트 · 반려동물")
     page.locator('.panel input[type=checkbox]').check()
     page.get_by_text("즉시 백업").wait_for()

@@ -1,3 +1,4 @@
+import {durable} from '../lib/durable'
 import {createSeedData} from '../lib/seed'
 import type { User } from '@supabase/supabase-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -5,7 +6,7 @@ import type { StudyAppData } from '../core/types';
 import {
   CloudConflictError,
   cloudRepository,
-  studyRepository,
+
   stateKey,
   type LocalStudyCache,
 } from '../lib/repository';
@@ -44,9 +45,9 @@ export function useStudySync(
     confirmLabel: string;
   }) => Promise<boolean>
 ) {
-  const [cache, setCache] = useState<LocalStudyCache>(() =>
-    studyRepository.loadActive()
-  );
+  const [cache,setCache]=useState<LocalStudyCache>(()=>({ownerId:null,data:createSeedData(),dirty:false,baseVersion:null}))
+ const [ready,setReady]=useState(false)
+ const restoring=useRef(false)
   const [user, setUser] = useState<User | null>(null);
   const userId=user?.id??null
   const [authLoading, setAuthLoading] = useState<boolean>(isSupabaseConfigured);
@@ -69,20 +70,27 @@ export function useStudySync(
   const conflictVersion=useRef<string|null>(null)
  const generation=useRef(0)
  const retry=useRef(0)
-  const commit = useCallback((next: LocalStudyCache) => {
-    try{studyRepository.save(next);unsaved.current.delete(next.ownerId);failed.current=false;setLocalError('')}
-    catch(e){
-      failed.current=true
-      setLocalError(e instanceof DOMException ? e.name==='QuotaExceededError'?'저장 공간 부족':'저장소 접근 제한':String(e))
-    }
-    cacheRef.current = next;
-    setCache(next);
-  }, []);
+  const commit=useCallback(async(next:LocalStudyCache,snapshot?:StudyAppData)=>{
+ cacheRef.current=next;setCache(next)
+ try{
+ await durable.save(next,snapshot)
+ unsaved.current.delete(next.ownerId)
+ if(cacheRef.current===next){failed.current=false;setLocalError('')}
+ return true
+ }catch(e){
+ unsaved.current.set(next.ownerId,next)
+ if(cacheRef.current===next){
+ failed.current=true
+ setLocalError(e instanceof DOMException?e.name==='QuotaExceededError'?'저장 공간 부족':'저장소 접근 제한':String(e))
+ }
+ return false
+ }
+ },[])
 
   const setData = useCallback(
     (update: StudyAppData | ((prev: StudyAppData) => StudyAppData)) => {
       const prev = cacheRef.current;
-      if(prev.ownerId!==cache.ownerId)return
+      if(restoring.current||prev.ownerId!==cache.ownerId)return
       const data = typeof update === 'function' ? update(prev.data) : update;
       if(data!==prev.data){
  setRedo(false);allowUndo(true);previous.current=prev.data
@@ -95,12 +103,14 @@ export function useStudySync(
   const undo=useCallback(()=>{
  if(previous.current){const old=previous.current;setData(old);setRedo(!redo)}
  },[setData,redo])
- const restoreData=useCallback((data:StudyAppData)=>{
+ const restoreData=useCallback(async(data:StudyAppData)=>{
  const before=cacheRef.current
  if(before.data!==cache.data)throw new Error()
- studyRepository.snapshot(before.ownerId,before.data)
+ if(restoring.current)throw new Error()
  const next={...before,data:{...data,modified:new Date().toISOString()},dirty:true}
- studyRepository.save(next)
+ restoring.current=true
+ try{await durable.save(next,before.data)}finally{restoring.current=false}
+ if(cacheRef.current!==before)throw new Error()
  unsaved.current.delete(next.ownerId)
  allowUndo(false);previous.current=null;cacheRef.current=next;setCache(next);failed.current=false;setLocalError('')
  pushToast('백업을 불러왔습니다.')
@@ -146,9 +156,10 @@ export function useStudySync(
 
   /** 클라우드 데이터를 이 기기의 기준으로 받아들입니다. */
   const adoptRemote = useCallback(
-    (userId: string, data: StudyAppData, version: string) => {
+    async (userId: string, data: StudyAppData, version: string,snapshot?:StudyAppData) => {
       allowUndo(false);previous.current=null;
-      commit({ ownerId: userId, data, dirty: false, baseVersion: version });
+      const session=generation.current
+      if(!await commit({ ownerId: userId, data, dirty: false, baseVersion: version },snapshot)||session!==generation.current)return
 
       markSynced(version);
     },
@@ -159,7 +170,7 @@ export function useStudySync(
   const pushLocal = useCallback(
     async (userId: string, baseVersion: string | null) => {
       const session=generation.current;const sent = cacheRef.current;
-      if(sent.ownerId!==userId||failed.current||!studyRepository.isCurrent(userId))throw new Error('기기 저장 상태를 확인해 주세요.')
+      if(sent.ownerId!==userId||failed.current||!await durable.current(userId)||generation.current!==session)throw new Error('기기 저장 상태를 확인해 주세요.')
       const saved = await cloudRepository.saveCloudState(
         userId,
         sent.data,
@@ -168,14 +179,14 @@ export function useStudySync(
       if (userIdRef.current !== userId||generation.current!==session) return;
 
       const current = cacheRef.current;
-      commit({
+      const persisted=await commit({
         ownerId: userId,
         data: current.data,
         dirty: current.data !== sent.data,
         baseVersion: saved.updatedAt,
       });
 
-      markSynced(saved.updatedAt);
+      if(persisted&&session===generation.current)markSynced(saved.updatedAt);
     },
     [commit, markSynced]
   );
@@ -189,7 +200,7 @@ export function useStudySync(
 
       const local = cacheRef.current;
       if (remote && (!local.dirty || isSameData(local.data, remote.data))) {
-        adoptRemote(userId, remote.data, remote.updatedAt);
+        await adoptRemote(userId, remote.data, remote.updatedAt);
       } else if (
         !remote ||
         (local.ownerId === userId && local.baseVersion === remote.updatedAt)
@@ -237,19 +248,17 @@ export function useStudySync(
 
   // Listen to Supabase Auth session lifecycle (INITIAL_SESSION fires on subscribe)
   useEffect(() => {
-    if (!supabase) return;
-
-    const { data: authListener } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
-        const nextUser = session?.user ?? null;
-        const nextUserId = nextUser?.id ?? null;
-        const changed = userIdRef.current !== nextUserId;
-        userIdRef.current = nextUserId;
-        setUser(nextUser);
-        setAuthLoading(false);
-
-        if(!changed)return
-        generation.current++
+    const lifecycle=generation
+    let initialized=false
+    const activate=async(nextUser:User|null)=>{
+        const nextUserId=nextUser?.id??null
+        setUser(nextUser)
+        if(initialized&&userIdRef.current===nextUserId)return
+        initialized=true
+        userIdRef.current=nextUserId
+        const session=++generation.current
+        setReady(false)
+        setAuthLoading(false)
         if(failed.current)unsaved.current.set(cacheRef.current.ownerId,cacheRef.current)
         allowUndo(false);previous.current=null
         phaseRef.current='pending';retry.current=0;setLastSyncedAt(null);setSyncError(null)
@@ -257,20 +266,32 @@ export function useStudySync(
         const pending=unsaved.current.get(nextUserId)
         if(pending){
           cacheRef.current=pending;setCache(pending);failed.current=true
-          setLocalError('이전 세션의 미저장 기록입니다. 백업해 주세요.')
+          setReady(true);setLocalError('이전 세션의 미저장 기록입니다. 백업해 주세요.')
           return
         }
-        const next=nextUserId?studyRepository.load(nextUserId)??{ownerId:nextUserId,data:createSeedData(),dirty:false,baseVersion:null}:studyRepository.loadGuest()
-        cacheRef.current=next;setCache(next)
-        if(!nextUserId){setSyncStatus('local');return}
-        void sync(nextUserId);
-      }
-    );
-
-    return () => {
-      authListener.subscription.unsubscribe();
-      userIdRef.current = null;
-    };
+        const current=()=>generation.current===session
+        const empty={ownerId:nextUserId,data:createSeedData(),dirty:false,baseVersion:null}
+        try{
+          await durable.flush()
+          if(!current())return
+          const latest=unsaved.current.get(nextUserId)
+          const next=latest??await durable.read(nextUserId,current)??empty
+          if(!current())return
+          cacheRef.current=next;setCache(next);setReady(true)
+          if(latest){failed.current=true;setLocalError('저장되지 않은 기록을 백업하세요.');return}
+          if(!nextUserId){setSyncStatus('local');return}
+          void sync(nextUserId)
+        }catch{
+          if(!current())return
+          failed.current=true
+          cacheRef.current=empty;setCache(empty)
+          setLocalError('저장소에 접근하지 못했습니다. 기존 기록을 보호하기 위해 저장을 중지했습니다.')
+          setReady(true)
+        }
+    }
+    const listener=supabase?.auth.onAuthStateChange((_event,session)=>{void activate(session?.user??null)})
+    if(!listener)void activate(null)
+    return ()=>{lifecycle.current++;listener?.data.subscription.unsubscribe();userIdRef.current=null}
   }, [sync]);
 
   useEffect(()=>{
@@ -293,33 +314,34 @@ export function useStudySync(
       if (userIdRef.current) void sync(userIdRef.current);
     };
     // 다른 탭이 저장을 마치면 이 탭도 최신 데이터를 이어받습니다.
-    const handleStorage = (event: StorageEvent) => {
-      const { ownerId, dirty } = cacheRef.current;
-      if (failed.current||event.key!==stateKey(ownerId)) return
-      if(ownerId&&dirty){
-        if(!studyRepository.isCurrent(ownerId)){
-          failed.current=true
-          setLocalError('다른 탭의 변경을 감지했습니다. 백업 후 다시 여세요.')
-        }
-        return
+    const unsubscribe=durable.listen(async key=>{
+      const before=cacheRef.current
+      const current=()=>cacheRef.current===before&&!failed.current&&!restoring.current
+      if(!current()||key!==stateKey(before.ownerId))return
+      try{
+       if(await durable.current(before.ownerId)||!current())return
+       if(before.ownerId&&before.dirty)throw new Error()
+       const stored=await durable.read(before.ownerId,current)
+       if(!current()||!stored)return
+       allowUndo(false);previous.current=null
+       cacheRef.current=stored;setCache(stored)
+      }catch{
+       if(current()){failed.current=true;setLocalError('다른 탭의 변경을 감지했습니다. 백업 후 다시 여세요.')}
       }
-      const stored = studyRepository.load(ownerId);
-      if (!stored)return;
-      allowUndo(false);previous.current=null
-      cacheRef.current = stored;
-      setCache(stored);
-    };
+    })
     window.addEventListener('online', handleOnline);
-    window.addEventListener('storage', handleStorage);
+
     return () => {
       window.removeEventListener('online', handleOnline);
-      window.removeEventListener('storage', handleStorage);
+      unsubscribe()
     };
   }, [sync]);
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
     const session=generation.current
+    await durable.flush()
+    if(session!==generation.current)return
     if(failed.current&&!confirm("미저장 기록은 이 탭을 닫으면 사라집니다. 백업을 완료하고 로그아웃할까요?")){pushToast('저장되지 않은 기록을 먼저 백업하세요.','warning');return}
     const wasUnsaved=failed.current
     if (!wasUnsaved&&userIdRef.current && cacheRef.current.dirty) {
@@ -359,10 +381,14 @@ export function useStudySync(
     }
 
     // 미저장 변경이 없는 상태로 두면 로그아웃할 때 이 기기의 기록도 지워집니다.
-    unsaved.current.delete(deleting);studyRepository.remove(deleting)
+    let removed=true
+    try{await durable.remove(deleting)}catch{removed=false}
+    unsaved.current.delete(deleting)
     if(deleting!==userIdRef.current)return {}
+    failed.current=false
     await supabase.auth.signOut({ scope: 'local' });
-    pushToast('계정과 학습 기록을 삭제했습니다.');
+    if(removed)pushToast('계정과 학습 기록을 삭제했습니다.');
+    else pushToast('계정은 삭제됐지만 기기 기록 삭제에 실패했습니다. 이 사이트의 저장 공간을 확인하세요.','warning')
     return {};
   }, [pushToast]);
 
@@ -413,14 +439,13 @@ export function useStudySync(
       if (userIdRef.current !== id) return;
       if(before!==cacheRef.current)throw new Error('기기 기록이 바뀌어 불러오기를 중단했습니다.')
       if (!remote) throw new Error('클라우드에 저장된 데이터가 없습니다.');
-      if(before.dirty||failed.current)studyRepository.snapshot(id,before.data)
-      adoptRemote(id, remote.data, remote.updatedAt);
+      await adoptRemote(id,remote.data,remote.updatedAt,before.dirty||failed.current?before.data:undefined);
       if(!failed.current)pushToast('클라우드 학습 데이터를 불러왔습니다.');
     });
   }, [adoptRemote, enqueue, pushToast, requestConfirm]);
 
   return {
-    localError,redo,undo,canUndo,restoreData,
+    ready,localError,redo,undo,canUndo,restoreData,
     data: cache.data,
     setData,
     user,
