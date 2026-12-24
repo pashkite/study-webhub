@@ -273,7 +273,8 @@ export function useStudySync(
       await sync(userIdRef.current);
     }
     const { ownerId, dirty } = cacheRef.current;
-    const { error } = await supabase.auth.signOut();
+    // 기본값(global)은 다른 기기의 세션까지 끝내므로 이 기기만 로그아웃합니다.
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) {
       pushToast('로그아웃하지 못했습니다. 네트워크를 확인해 주세요.', 'warning');
     } else if (ownerId && dirty) {
