@@ -21,12 +21,7 @@ export function RoomPreviewCard() {
 
       {/* Isometric Miniature Preview Container */}
       <div className="mt-3 flex items-center justify-center rounded-xl bg-slate-50/90 px-2 py-3 ring-1 ring-slate-100">
-        <IsometricRoom
-          tierId={data.room.tierId}
-          placed={data.room.placed}
-          interactive={false}
-          maxWidth={210}
-        />
+        <IsometricRoom room={data.room} maxWidth={230} />
       </div>
 
       {/* Progress & Coins */}

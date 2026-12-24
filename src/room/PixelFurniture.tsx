@@ -5,39 +5,84 @@ interface PixelFurnitureProps {
   className?: string;
 }
 
-/**
- * 아이소메트릭 도트 가구 렌더러.
- * - 카탈로그에 spriteUrl이 지정되면 PNG 스프라이트(<img>, image-rendering: pixelated)를 우선 렌더링합니다.
- * - 기본 상태에서는 외부 이미지 없이도 깔끔하게 보이는 2:1 아이소메트릭 SVG 픽셀 아트를 렌더링합니다.
- */
+/** 가구 하나를 단독 SVG로 그립니다(목록, 상점용). */
 export function PixelFurniture({
   furnitureId,
   className = '',
 }: PixelFurnitureProps) {
   const item = getFurnitureById(furnitureId);
-
-  if (item?.spriteUrl) {
-    return (
-      <img
-        src={item.spriteUrl}
-        alt={item.name}
-        draggable={false}
-        className={`pixelated pointer-events-none select-none ${className}`}
-      />
-    );
-  }
-
   return (
     <svg
-      viewBox="0 0 64 64"
-      width="64"
-      height="64"
+      viewBox="1 -4 62 62"
       shapeRendering="crispEdges"
+      role="img"
       aria-label={item?.name ?? furnitureId}
-      className={`pixelated pointer-events-none select-none overflow-visible ${className}`}
+      className={`pointer-events-none select-none ${className}`}
     >
-      {renderSvgPixelSprite(furnitureId)}
+      <FurnitureSprite furnitureId={furnitureId} />
     </svg>
+  );
+}
+
+/**
+ * 64×64 좌표계의 가구 그림. 다른 SVG 안에 넣어 사용합니다.
+ * 카탈로그에 spriteUrl이 있으면 이미지를, 없으면 내장 도트 그림을 그립니다.
+ */
+export function FurnitureSprite({ furnitureId }: { furnitureId: string }) {
+  const spriteUrl = getFurnitureById(furnitureId)?.spriteUrl;
+  if (spriteUrl) {
+    return (
+      <image href={spriteUrl} width="64" height="64" className="pixelated" />
+    );
+  }
+  return renderSvgPixelSprite(furnitureId);
+}
+
+interface IsoBoxProps {
+  /** 바닥 중심 */
+  cx?: number;
+  cy?: number;
+  /** 오른쪽 아래 방향, 왼쪽 아래 방향으로의 절반 크기 */
+  a: number;
+  b: number;
+  /** 바닥에서 띄운 높이와 상자 높이 */
+  z?: number;
+  h: number;
+  top: string;
+  left: string;
+  right: string;
+  stroke?: string;
+}
+
+function IsoBox({
+  cx = 32,
+  cy = 43,
+  a,
+  b,
+  z = 0,
+  h,
+  top,
+  left,
+  right,
+  stroke = '#475569',
+}: IsoBoxProps) {
+  const at = (sa: number, sb: number, lift: number) =>
+    `${cx + sa * a - sb * b},${cy + (sa * a + sb * b) / 2 - z - lift}`;
+  return (
+    <g stroke={stroke} strokeWidth="1" strokeLinejoin="round">
+      <polygon
+        points={`${at(-1, 1, h)} ${at(1, 1, h)} ${at(1, 1, 0)} ${at(-1, 1, 0)}`}
+        fill={left}
+      />
+      <polygon
+        points={`${at(1, 1, h)} ${at(1, -1, h)} ${at(1, -1, 0)} ${at(1, 1, 0)}`}
+        fill={right}
+      />
+      <polygon
+        points={`${at(-1, -1, h)} ${at(1, -1, h)} ${at(1, 1, h)} ${at(-1, 1, h)}`}
+        fill={top}
+      />
+    </g>
   );
 }
 
@@ -203,6 +248,112 @@ function renderSvgPixelSprite(id: string) {
           {/* Front */}
           <polygon points="12,39 32,49 32,55 12,45" fill="#475569" stroke="#334155" strokeWidth="1" />
           <polygon points="52,39 32,49 32,55 52,45" fill="#334155" stroke="#1E293B" strokeWidth="1" />
+        </g>
+      );
+
+    case 'round_rug':
+      return (
+        <g>
+          <ellipse cx="32" cy="43" rx="25" ry="12.5" fill="#E8A87C" stroke="#B9774C" />
+          <ellipse cx="32" cy="43" rx="19" ry="9.5" fill="#FBE3CF" />
+          <ellipse cx="32" cy="43" rx="12" ry="6" fill="#E8A87C" />
+          <ellipse cx="32" cy="43" rx="6" ry="3" fill="#FBE3CF" />
+        </g>
+      );
+
+    case 'cactus':
+      return (
+        <g>
+          <ellipse cx="32" cy="49" rx="10" ry="5" fill="#0F172A" opacity="0.12" />
+          <polygon points="25,38 39,38 37,50 27,50" fill="#D9825B" stroke="#475569" />
+          <ellipse cx="32" cy="38" rx="7" ry="3" fill="#7C5332" stroke="#475569" />
+          <rect x="28" y="17" width="8" height="21" rx="4" fill="#4CAF6D" stroke="#2B7A46" />
+          <path d="M28 30h-4v-6" fill="none" stroke="#2B7A46" strokeWidth="5" />
+          <path d="M28 30h-4v-6" fill="none" stroke="#4CAF6D" strokeWidth="3" />
+          <path d="M36 27h4v-6" fill="none" stroke="#2B7A46" strokeWidth="5" />
+          <path d="M36 27h4v-6" fill="none" stroke="#4CAF6D" strokeWidth="3" />
+          <rect x="30" y="14" width="4" height="4" fill="#F472B6" />
+          <path d="M31 22v3M33 28v3M31 33v2" stroke="#D7F5DF" />
+        </g>
+      );
+
+    case 'globe':
+      return (
+        <g>
+          <ellipse cx="32" cy="48" rx="11" ry="5.5" fill="#0F172A" opacity="0.12" />
+          <ellipse cx="32" cy="47" rx="8" ry="4" fill="#8A5F3C" stroke="#475569" />
+          <rect x="31" y="38" width="2" height="8" fill="#6B4428" />
+          <path d="M22 18A14 14 0 0 0 40 38" fill="none" stroke="#B88454" strokeWidth="2" />
+          <circle cx="33" cy="26" r="11" fill="#60A5FA" stroke="#1E40AF" />
+          <path d="M26 21l5-3 5 2-2 4-4 1-1 4-3-2z" fill="#4ADE80" />
+          <path d="M36 27l5-1 1 3-3 5-3-3z" fill="#4ADE80" />
+          <rect x="28" y="18" width="3" height="2" fill="#DBEAFE" />
+        </g>
+      );
+
+    case 'beanbag':
+      return (
+        <g>
+          <ellipse cx="32" cy="47" rx="20" ry="9" fill="#0F172A" opacity="0.12" />
+          <path
+            d="M13 44c0-6 5-9 8-15 2-5 6-8 11-8s8 3 10 8c3 6 9 9 9 15 0 6-9 9-19 9s-19-3-19-9z"
+            fill="#F2A65A"
+            stroke="#A8642A"
+          />
+          <ellipse cx="30" cy="39" rx="12" ry="5" fill="#E08E3E" />
+          <path d="M26 26c2-3 8-4 11-1" fill="none" stroke="#FCD9AE" strokeWidth="2" />
+        </g>
+      );
+
+    case 'wardrobe':
+      return (
+        <g>
+          <polygon points="32,57 11,46 32,35 53,46" fill="#0F172A" opacity="0.12" />
+          <IsoBox a={11} b={8} h={37} top="#FFFFFF" left="#F1F5F9" right="#CBD5E1" />
+          <path d="M24 47.5v-37" stroke="#94A3B8" />
+          <rect x="21" y="27" width="2" height="5" fill="#B88454" />
+          <rect x="26" y="29" width="2" height="5" fill="#B88454" />
+        </g>
+      );
+
+    case 'aquarium':
+      return (
+        <g>
+          <polygon points="32,57 10,46 32,35 54,46" fill="#0F172A" opacity="0.12" />
+          <IsoBox a={12} b={8} h={14} top="#D9A875" left="#B88454" right="#9A6B40" />
+          <IsoBox a={11} b={7} z={14} h={17} top="#E0F7FF" left="#7DD3FC" right="#38BDF8" stroke="#0369A1" />
+          <path d="M14 30l22 11v-2l-22-11z" fill="#FDE68A" />
+          <path d="M18 24l5 2-5 3z M23 25h4v3h-4z" fill="#FB923C" />
+          <path d="M28 33l4 1-4 3z M32 34h3v3h-3z" fill="#F472B6" />
+          <path d="M41 36v-8M44 34v-6" stroke="#16A34A" strokeWidth="2" />
+        </g>
+      );
+
+    case 'piano':
+      return (
+        <g>
+          <polygon points="30,58 8,47 34,34 56,45" fill="#0F172A" opacity="0.12" />
+          <IsoBox cx={35} cy={41} a={14} b={4} h={27} top="#7A4B32" left="#5E3824" right="#472817" stroke="#2B170C" />
+          <IsoBox cx={28} cy={44.5} a={14} b={4} z={9} h={4} top="#FFFFFF" left="#7A4B32" right="#472817" stroke="#2B170C" />
+          <path d="M16 31l4-2M20 33l4-2M27 36.5l4-2M31 38.5l4-2M35 40.5l4-2" stroke="#1E293B" strokeWidth="2" />
+          <path d="M11 38v9M37 51v6" stroke="#2B170C" strokeWidth="2" />
+          <polygon points="26,15 38,21 38,28 26,22" fill="#F8FAFC" stroke="#94A3B8" />
+        </g>
+      );
+
+    case 'cat':
+      return (
+        <g>
+          <ellipse cx="32" cy="49" rx="13" ry="5" fill="#0F172A" opacity="0.12" />
+          <path d="M41 47c7 0 8-7 5-11" fill="none" stroke="#A8642A" strokeWidth="5" />
+          <path d="M41 47c7 0 8-7 5-11" fill="none" stroke="#F5B567" strokeWidth="3" />
+          <path d="M22 50c-1-9 3-17 10-17s11 8 10 17z" fill="#F5B567" stroke="#A8642A" />
+          <path d="M28 50c0-6 1-10 4-10s4 4 4 10z" fill="#FFF3E0" />
+          <path d="M22 18l5 4h10l5-4v13c0 4-4 6-10 6s-10-2-10-6z" fill="#F5B567" stroke="#A8642A" />
+          <path d="M30 22v3M34 22v3M39 39l3 1M38 43l4 1" stroke="#D98B3A" strokeWidth="1.5" />
+          <rect x="26" y="28" width="2" height="3" fill="#1E293B" />
+          <rect x="36" y="28" width="2" height="3" fill="#1E293B" />
+          <rect x="31" y="31" width="2" height="2" fill="#F472B6" />
         </g>
       );
 
