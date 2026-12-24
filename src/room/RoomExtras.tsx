@@ -1,4 +1,4 @@
-import {useApp} from '../store/AppContext'
+import {useApp} from '../store/useApp'
 import {addDaysToDateKey,getTodayKey} from '../core/date'
 import {useClock} from '../core/useClock'
 import {calculateStudyStreak} from '../core/economy'

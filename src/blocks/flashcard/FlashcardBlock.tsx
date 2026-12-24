@@ -12,7 +12,7 @@ import { useMemo, useState } from 'react';
 import { getTodayKey } from '../../core/date';
 import { calculateNextIntervalDays, isCardDue } from '../../core/srs';
 import type { FlashcardItem, SrsRating } from '../../core/types';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getLanguageMeta } from '../../subjects/registry';
 import { AddCardModal } from './AddCardModal';
 import { BulkAddModal } from './BulkAddModal';

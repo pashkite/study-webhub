@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react'
 import {Link} from 'react-router-dom'
-import {useApp} from '../store/AppContext'
+import {useApp} from '../store/useApp'
 import {useClock} from '../core/useClock'
 import {getDueCards} from '../core/srs'
 import {getBlockRoute} from '../subjects/registry'

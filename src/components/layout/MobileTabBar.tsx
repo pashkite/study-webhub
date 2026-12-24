@@ -1,6 +1,6 @@
 import { BarChart3, BookOpen, Home, House, Settings } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getBlockRoute } from '../../subjects/registry';
 
 export function MobileTabBar() {

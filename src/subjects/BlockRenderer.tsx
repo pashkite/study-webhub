@@ -23,7 +23,7 @@ export function BlockRenderer({
       return <FlashcardBlock subjectId={subjectId} blockId={block.id} />;
     case 'note':
       return (
-        <MarkdownNoteBlock
+        <MarkdownNoteBlock key={initialNoteId}
           subjectId={subjectId}
           blockId={block.id}
           initialNoteId={initialNoteId}

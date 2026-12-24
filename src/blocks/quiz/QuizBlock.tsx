@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { QuizQuestion } from '../../core/types';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { AddQuestionModal } from './AddQuestionModal';
 
 export interface QuizBlockProps {
@@ -21,6 +21,7 @@ export interface QuizBlockProps {
 export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
   const { data, deleteQuizQuestion, requestConfirm } = useApp();
   const [mode, setMode] = useState<'play' | 'list'>('play');
+  const [limit,show]=useState(100)
   const [addOpen, setAddOpen] = useState(false);
 
   const questions = useMemo(
@@ -50,7 +51,7 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
   return (
     <div className="space-y-5">
       <ExamPanel questions={questions}/>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+      {!data.progress?.exam&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
         <div className="flex items-center gap-1.5 rounded-lg bg-slate-100 p-1">
           <button
             type="button"
@@ -75,9 +76,9 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
           <Plus className="h-3.5 w-3.5" />
           문제 추가
         </button>
-      </div>
+      </div>}
 
-      {questions.length === 0 ? (
+      {data.progress?.exam?null:questions.length === 0 ? (
         <div className="mx-auto max-w-xl rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
           <Sparkles className="mx-auto h-7 w-7 text-slate-400" />
           <p className="mt-3 text-sm font-semibold text-slate-800">
@@ -97,7 +98,7 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
         />
       ) : (
         <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          {questions.map((question) => (
+          {questions.slice(0,limit).map((question) => (
             <li
               key={question.id}
               className="flex items-center justify-between gap-4 px-4 py-3.5"
@@ -120,6 +121,7 @@ export function QuizBlock({ subjectId, blockId }: QuizBlockProps) {
               </button>
             </li>
           ))}
+          {questions.length>limit&&<li><button onClick={()=>show(limit+100)}>100문제 더 보기</button></li>}
         </ul>
       )}
 

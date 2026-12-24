@@ -1,7 +1,7 @@
 import { RotateCcw } from 'lucide-react';
 import { useEffect, useState,useRef } from 'react';
 import { getTodayKey } from '../../core/date';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 const POMODORO_SECONDS = 25 * 60;
 

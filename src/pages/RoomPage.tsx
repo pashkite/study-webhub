@@ -29,7 +29,7 @@ import {
   type RoomStyle,
   type RoomStyleKind,
 } from '../room/roomStyles';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 
 type RoomTab = 'inventory' | 'style' | 'shop';
 

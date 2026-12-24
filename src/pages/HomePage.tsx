@@ -1,3 +1,6 @@
+import {Link} from 'react-router-dom'
+import {getBlockRoute} from '../subjects/registry'
+import {useApp} from '../store/useApp'
 import {Insights} from '../components/Insights'
 import { Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -11,6 +14,7 @@ import { SubjectModulesGrid } from '../components/dashboard/SubjectModulesGrid';
 import { TodayReviewCard } from '../components/dashboard/TodayReviewCard';
 
 export function HomePage() {
+  const exam=useApp().data.progress?.exam?.questions[0]
   const [addCardOpen, setAddCardOpen] = useState(false);
   const [addSubjectOpen, setAddSubjectOpen] = useState(false);
   const [blockModalSubjectId, setBlockModalSubjectId] = useState<string | null>(
@@ -35,6 +39,7 @@ export function HomePage() {
           </button>
         </div>
 
+        {exam&&<Link className="panel block" to={getBlockRoute(exam.subjectId,exam.blockId)}>모의시험 이어 풀기 · 제한 시간은 계속 흐릅니다</Link>}
         <TodayReviewCard />
         <Insights/>
         <SubjectModulesGrid

@@ -1,4 +1,4 @@
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { ModalDialog } from './ModalDialog';
 
 /** requestConfirm()으로 요청된 확인창을 표시합니다. */

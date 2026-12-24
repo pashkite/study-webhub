@@ -1,7 +1,7 @@
 import { BookOpen, FileEdit, Plus, Zap } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { BlockConfig, BlockType } from '../../core/types';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getBlockRoute } from '../../subjects/registry';
 
 interface SubjectModulesGridProps {

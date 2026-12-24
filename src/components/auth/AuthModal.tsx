@@ -1,7 +1,7 @@
 import { Cloud, Loader2, Mail, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { isPrivacyPolicyReady } from '../../lib/privacyConfig';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { ModalDialog } from '../ui/ModalDialog';
 
 type AuthMode = 'signin' | 'signup' | 'magic' | 'reset';

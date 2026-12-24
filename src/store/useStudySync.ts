@@ -61,13 +61,16 @@ export function useStudySync(
   const queueRef = useRef<Promise<void>>(Promise.resolve());
 
   const [localError,setLocalError]=useState('')
+  const unsaved=useRef(new Map<string|null,LocalStudyCache>())
   const failed=useRef(false)
   const [redo,setRedo]=useState(false)
   const [canUndo,allowUndo]=useState(false)
   const previous=useRef<StudyAppData|null>(null)
-  const retry=useRef(0)
+  const conflictVersion=useRef<string|null>(null)
+ const generation=useRef(0)
+ const retry=useRef(0)
   const commit = useCallback((next: LocalStudyCache) => {
-    try{studyRepository.save(next);failed.current=false;setLocalError('')}
+    try{studyRepository.save(next);unsaved.current.delete(next.ownerId);failed.current=false;setLocalError('')}
     catch(e){
       failed.current=true
       setLocalError(e instanceof DOMException ? e.name==='QuotaExceededError'?'저장 공간 부족':'저장소 접근 제한':String(e))
@@ -79,13 +82,14 @@ export function useStudySync(
   const setData = useCallback(
     (update: StudyAppData | ((prev: StudyAppData) => StudyAppData)) => {
       const prev = cacheRef.current;
+      if(prev.ownerId!==cache.ownerId)return
       const data = typeof update === 'function' ? update(prev.data) : update;
       if(data!==prev.data){
  setRedo(false);allowUndo(true);previous.current=prev.data
  commit({...prev,data:{...data,modified:new Date().toISOString()},dirty:true})
  }
     },
-    [commit]
+    [commit,cache.ownerId]
   );
 
   const undo=useCallback(()=>{
@@ -97,6 +101,7 @@ export function useStudySync(
  studyRepository.snapshot(before.ownerId,before.data)
  const next={...before,data:{...data,modified:new Date().toISOString()},dirty:true}
  studyRepository.save(next)
+ unsaved.current.delete(next.ownerId)
  allowUndo(false);previous.current=null;cacheRef.current=next;setCache(next);failed.current=false;setLocalError('')
  pushToast('백업을 불러왔습니다.')
  },[cache.data,pushToast])
@@ -112,14 +117,15 @@ export function useStudySync(
   /** 클라우드 요청을 한 번에 하나씩 실행하고, 끝나기 전에 계정이 바뀌면 결과를 버립니다. */
   const enqueue = useCallback(
     (userId: string, task: () => Promise<void>): Promise<void> => {
+      const session=generation.current
       const run = async () => {
-        if (userIdRef.current !== userId) return;
+        if (userIdRef.current !== userId||generation.current!==session) return;
         setSyncStatus('syncing');
         if(phaseRef.current!=='conflict')setSyncError(null);
         try {
           await task();
         } catch (err) {
-          if (userIdRef.current !== userId) return;
+          if (userIdRef.current !== userId||generation.current!==session) return;
           reportError(
             err instanceof Error ? err.message : '클라우드 동기화에 실패했습니다.'
           );
@@ -134,6 +140,7 @@ export function useStudySync(
   const markSynced = useCallback((version: string) => {
     phaseRef.current = 'ready';
     setLastSyncedAt(version);
+    setSyncError(null)
     setSyncStatus('synced');
   }, []);
 
@@ -151,14 +158,14 @@ export function useStudySync(
   /** 현재 데이터를 baseVersion 위에 저장합니다. */
   const pushLocal = useCallback(
     async (userId: string, baseVersion: string | null) => {
-      const sent = cacheRef.current;
-      if(sent.ownerId!==userId||failed.current)throw new Error('기기 저장 상태를 확인해 주세요.')
+      const session=generation.current;const sent = cacheRef.current;
+      if(sent.ownerId!==userId||failed.current||!studyRepository.isCurrent(userId))throw new Error('기기 저장 상태를 확인해 주세요.')
       const saved = await cloudRepository.saveCloudState(
         userId,
         sent.data,
         baseVersion
       );
-      if (userIdRef.current !== userId) return;
+      if (userIdRef.current !== userId||generation.current!==session) return;
 
       const current = cacheRef.current;
       commit({
@@ -176,9 +183,9 @@ export function useStudySync(
   /** 클라우드 상태를 먼저 확인한 뒤, 잃는 데이터가 없는 방향으로만 맞춥니다. */
   const reconcile = useCallback(
     async (userId: string, canPush = true) => {
-      phaseRef.current = 'pending';
+      const session=generation.current;phaseRef.current = 'pending';
       const remote = await cloudRepository.fetchCloudState(userId);
-      if (userIdRef.current !== userId) return;
+      if (userIdRef.current !== userId||generation.current!==session) return;
 
       const local = cacheRef.current;
       if (remote && (!local.dirty || isSameData(local.data, remote.data))) {
@@ -192,7 +199,7 @@ export function useStudySync(
         }
         await pushLocal(userId, remote ? remote.updatedAt : null);
       } else {
-        phaseRef.current = 'conflict';
+        conflictVersion.current=remote.updatedAt;phaseRef.current = 'conflict';
         const describe=(d:StudyAppData)=>'카드 '+d.flashcards.length+' · 노트 '+d.notes.length+' · 문제 '+d.quizQuestions.length
         reportError(CONFLICT_MESSAGE+' 기기 '+(local.data.modified??'시각 미상')+' '+describe(local.data)+' / 서버 '+remote.updatedAt+' '+describe(remote.data));
       }
@@ -203,6 +210,7 @@ export function useStudySync(
   const sync = useCallback(
     (userId: string) =>
       enqueue(userId, async () => {
+ const session=generation.current
         if (phaseRef.current === 'conflict') {
           setSyncStatus('error');
 
@@ -220,7 +228,7 @@ export function useStudySync(
           await pushLocal(userId, cacheRef.current.baseVersion);
         } catch (err) {
           if (!(err instanceof CloudConflictError)) throw err;
-          if (userIdRef.current !== userId) return;
+          if (userIdRef.current !== userId||generation.current!==session) return;
           await reconcile(userId, false);
         }
       }),
@@ -241,10 +249,18 @@ export function useStudySync(
         setAuthLoading(false);
 
         if(!changed)return
+        generation.current++
+        if(failed.current)unsaved.current.set(cacheRef.current.ownerId,cacheRef.current)
         allowUndo(false);previous.current=null
         phaseRef.current='pending';retry.current=0;setLastSyncedAt(null);setSyncError(null)
         failed.current=false;setLocalError('')
-        const next=nextUserId?studyRepository.load(nextUserId)??{...studyRepository.loadGuest(),ownerId:nextUserId,data:createSeedData(),dirty:false,baseVersion:null}:studyRepository.loadGuest()
+        const pending=unsaved.current.get(nextUserId)
+        if(pending){
+          cacheRef.current=pending;setCache(pending);failed.current=true
+          setLocalError('이전 세션의 미저장 기록입니다. 백업해 주세요.')
+          return
+        }
+        const next=nextUserId?studyRepository.load(nextUserId)??{ownerId:nextUserId,data:createSeedData(),dirty:false,baseVersion:null}:studyRepository.loadGuest()
         cacheRef.current=next;setCache(next)
         if(!nextUserId){setSyncStatus('local');return}
         void sync(nextUserId);
@@ -273,12 +289,20 @@ export function useStudySync(
 
   useEffect(() => {
     const handleOnline = () => {
+      if(phaseRef.current==='ready'&&!cacheRef.current.dirty)phaseRef.current='pending'
       if (userIdRef.current) void sync(userIdRef.current);
     };
     // 다른 탭이 저장을 마치면 이 탭도 최신 데이터를 이어받습니다.
     const handleStorage = (event: StorageEvent) => {
       const { ownerId, dirty } = cacheRef.current;
-      if (failed.current||event.key!==stateKey(ownerId)||(ownerId&&dirty)) return;
+      if (failed.current||event.key!==stateKey(ownerId)) return
+      if(ownerId&&dirty){
+        if(!studyRepository.isCurrent(ownerId)){
+          failed.current=true
+          setLocalError('다른 탭의 변경을 감지했습니다. 백업 후 다시 여세요.')
+        }
+        return
+      }
       const stored = studyRepository.load(ownerId);
       if (!stored)return;
       allowUndo(false);previous.current=null
@@ -295,15 +319,20 @@ export function useStudySync(
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
-    if(failed.current){pushToast('저장되지 않은 기록을 먼저 백업하세요.','warning');return}
-    if (userIdRef.current && cacheRef.current.dirty) {
+    const session=generation.current
+    if(failed.current&&!confirm("미저장 기록은 이 탭을 닫으면 사라집니다. 백업을 완료하고 로그아웃할까요?")){pushToast('저장되지 않은 기록을 먼저 백업하세요.','warning');return}
+    const wasUnsaved=failed.current
+    if (!wasUnsaved&&userIdRef.current && cacheRef.current.dirty) {
       await sync(userIdRef.current);
     }
     const { ownerId, dirty } = cacheRef.current;
+    if(session!==generation.current||ownerId!==userIdRef.current||(!wasUnsaved&&failed.current))return
     // 기본값(global)은 다른 기기의 세션까지 끝내므로 이 기기만 로그아웃합니다.
     const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) {
       pushToast('로그아웃하지 못했습니다. 네트워크를 확인해 주세요.', 'warning');
+    } else if(wasUnsaved){
+ pushToast('로그아웃되었습니다. 미저장 기록은 이 탭에서만 유지됩니다.','warning')
     } else if (ownerId && dirty) {
       pushToast(
         '로그아웃되었습니다. 저장하지 못한 변경은 이 기기에 보관했다가 다시 로그인하면 동기화합니다.',
@@ -330,7 +359,7 @@ export function useStudySync(
     }
 
     // 미저장 변경이 없는 상태로 두면 로그아웃할 때 이 기기의 기록도 지워집니다.
-    studyRepository.remove(deleting)
+    unsaved.current.delete(deleting);studyRepository.remove(deleting)
     if(deleting!==userIdRef.current)return {}
     await supabase.auth.signOut({ scope: 'local' });
     pushToast('계정과 학습 기록을 삭제했습니다.');
@@ -341,6 +370,7 @@ export function useStudySync(
     const id = userIdRef.current;
     if (!id) return;
 
+    const session=generation.current
     if (phaseRef.current !== 'conflict') {
       await sync(id);
     } else {
@@ -350,17 +380,19 @@ export function useStudySync(
           '클라우드에 있는 기록이 이 기기의 기록으로 바뀌며 되돌릴 수 없습니다.',
         confirmLabel: '덮어쓰기',
       });
-      if (!confirmed) return;
+      if (!confirmed||session!==generation.current) return;
       await enqueue(id, async () => {
         const remote = await cloudRepository.fetchCloudState(id);
         if (userIdRef.current !== id) return;
-        await pushLocal(id, remote?.updatedAt ?? null);
+        if(session!==generation.current)return
+        if(remote?.updatedAt!==conflictVersion.current){await reconcile(id,false);return}
+        await pushLocal(id, remote.updatedAt);
       });
     }
-    if (phaseRef.current === 'ready' && !cacheRef.current.dirty) {
+    if (generation.current===session&&!failed.current&&phaseRef.current === 'ready' && !cacheRef.current.dirty) {
       pushToast('클라우드와 동기화했습니다.');
     }
-  }, [enqueue, pushLocal, pushToast, requestConfirm, sync]);
+  }, [enqueue, pushLocal, pushToast, requestConfirm, sync,reconcile]);
 
   const pullFromCloud = useCallback(async () => {
     const id = userIdRef.current;
@@ -381,8 +413,9 @@ export function useStudySync(
       if (userIdRef.current !== id) return;
       if(before!==cacheRef.current)throw new Error('기기 기록이 바뀌어 불러오기를 중단했습니다.')
       if (!remote) throw new Error('클라우드에 저장된 데이터가 없습니다.');
+      if(before.dirty||failed.current)studyRepository.snapshot(id,before.data)
       adoptRemote(id, remote.data, remote.updatedAt);
-      pushToast('클라우드 학습 데이터를 불러왔습니다.');
+      if(!failed.current)pushToast('클라우드 학습 데이터를 불러왔습니다.');
     });
   }, [adoptRemote, enqueue, pushToast, requestConfirm]);
 
@@ -392,7 +425,7 @@ export function useStudySync(
     setData,
     user,
     authLoading,
-    syncStatus:localError?"error" as const:syncStatus,
+    syncStatus:localError?'error' as const:user&&cache.dirty&&syncStatus==='synced'?'syncing' as const:syncStatus,
     lastSyncedAt,
     syncError:localError||syncError,
     signOut,

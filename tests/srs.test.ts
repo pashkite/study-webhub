@@ -23,3 +23,11 @@ it.each([1000,10000,20000])('filters %i cards',n=>{
  console.log(n,performance.now()-start,'ms')
  expect(count).toBe(n)
 })
+it.each([1000,10000,20000])('measures full card and quiz array serialization %i',n=>{
+ const cards=Array.from({length:n},(_,i)=>({...card,id:String(i),subjectId:'english',blockId:'vocab',createdAt:'2026-01-01T00:00:00Z',front:'word '+i,back:'단어'}))
+ const questions=cards.map(c=>({id:'q'+c.id,subjectId:'japanese',blockId:'kanji-quiz',prompt:'問題'+c.id,choices:['가','나'],answerIndex:0}))
+ const start=performance.now()
+ const json=JSON.stringify({cards,questions})
+ console.log('serialize',n,performance.now()-start,'ms',new Blob([json]).size,'bytes')
+ expect(JSON.parse(json).questions).toHaveLength(n)
+})

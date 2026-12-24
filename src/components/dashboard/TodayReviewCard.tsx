@@ -3,7 +3,7 @@ import { Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getTodayKey } from '../../core/date';
 import { countDueBySubject, getDueCards } from '../../core/srs';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 export function TodayReviewCard() {
   const { data } = useApp();

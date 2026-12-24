@@ -1,8 +1,8 @@
 import { Eye, FileText, Pencil, Plus, Save, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatRelativeTimeKo } from '../../core/date';
 import type { NoteItem } from '../../core/types';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { renderMarkdownBlocks } from './markdownParser';
 
 export interface MarkdownNoteBlockProps {
@@ -32,19 +32,9 @@ export function MarkdownNoteBlock({
   const [viewMode, setViewMode] = useState<'edit' | 'preview'>('preview');
 
   const selectedNote = useMemo(
-    () => blockNotes.find((n) => n.id === selectedNoteId) ?? null,
+    () => blockNotes.find((n) => n.id === selectedNoteId) ?? blockNotes[0]?? null,
     [blockNotes, selectedNoteId]
   );
-
-  useEffect(() => {
-    if (initialNoteId) setSelectedNoteId(initialNoteId);
-  }, [initialNoteId]);
-
-  useEffect(() => {
-    if (selectedNoteId && !blockNotes.some((n) => n.id === selectedNoteId)) {
-      setSelectedNoteId(blockNotes[0]?.id ?? null);
-    }
-  }, [blockNotes, selectedNoteId]);
 
   const handleCreateNew = () => {
     const created = saveNote({
@@ -74,7 +64,7 @@ export function MarkdownNoteBlock({
       message: `'${note.title.trim() || '제목 없는 노트'}' 노트가 삭제되며 되돌릴 수 없습니다.`,
       confirmLabel: '삭제',
     });
-    // 삭제된 노트가 선택되어 있으면 위 effect가 다음 노트를 선택합니다.
+
     if (confirmed) deleteNote(note.id);
   };
 

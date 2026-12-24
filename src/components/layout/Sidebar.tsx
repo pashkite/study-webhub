@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { getHouseTier } from '../../room/houseTiers';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getBlockRoute } from '../../subjects/registry';
 
 interface SidebarProps {

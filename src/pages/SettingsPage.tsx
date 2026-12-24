@@ -19,7 +19,7 @@ import { BackupSection } from '../components/settings/BackupSection';
 import { InstallSection } from '../components/settings/InstallSection';
 import { isPrivacyPolicyReady } from '../lib/privacyConfig';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 import { DEFAULT_PROFILE_NAME } from '../subjects/registry';
 
 function formatSyncTime(iso: string | null): string {

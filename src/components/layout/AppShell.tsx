@@ -3,7 +3,7 @@ import {downloadBackup} from '../../lib/backup'
 import { BookOpenCheck, Cloud, CloudOff, Coins, Loader2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { AuthModal } from '../auth/AuthModal';
 import { PasswordModal } from '../auth/PasswordModal';
 import { AddSubjectModal } from '../dashboard/Modals';

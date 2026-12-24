@@ -1,8 +1,9 @@
+import {AppContext} from './useApp'
 import type { User } from '@supabase/supabase-js';
 import {
-  createContext,
+
   useCallback,
-  useContext,
+
   useEffect,
   useMemo,
   useRef,
@@ -132,7 +133,7 @@ function mapAuthError(message: string): string {
   return message;
 }
 
-interface AppContextValue {
+export interface AppContextValue {
   data: StudyAppData;
   toasts: ToastNotice[];
   dismissToast: (id: number) => void;
@@ -206,7 +207,7 @@ interface AppContextValue {
   restoreData: (data: StudyAppData) => void;
 }
 
-const AppContext = createContext<AppContextValue | null>(null);
+
 
 function slugifyId(text: string, fallbackPrefix: string): string {
   const base = text
@@ -214,7 +215,7 @@ function slugifyId(text: string, fallbackPrefix: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9가-힣]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return base || `${fallbackPrefix}-${Date.now().toString(36)}`;
+  return (base&&!Object.hasOwn(Object.prototype,base)?base:'') || `${fallbackPrefix}-${Date.now().toString(36)}`;
 }
 
 /** 조건에 맞는 블록에 속한 학습 내용을 제거합니다. 코인과 학습 잔디는 유지됩니다. */
@@ -231,6 +232,7 @@ function removeBlockContents(
   );
   return {
     ...data,
+    progress:data.progress&&{...data.progress,exam:data.progress.exam?.questions.every(keep)?data.progress.exam:undefined},
     flashcards: data.flashcards.filter(keep),
     notes: data.notes.filter(keep),
     quizQuestions: data.quizQuestions.filter(keep),
@@ -298,10 +300,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     if (isFailedAuthLink && window.location.hash) {
       window.history.replaceState(null, '', window.location.pathname);
-      pushToast(
+      queueMicrotask(()=>pushToast(
         '이메일 링크가 만료되었거나 이미 사용되었습니다. 메일을 다시 요청해 주세요.',
         'warning'
-      );
+      ));
     }
 
     // 이 이벤트는 같은 브라우저의 다른 탭에도 전달되므로 링크로 연 탭에서만 창을 띄웁니다.
@@ -1085,10 +1087,3 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }
 
-export function useApp(): AppContextValue {
-  const ctx = useContext(AppContext);
-  if (!ctx) {
-    throw new Error('useApp must be used within AppProvider');
-  }
-  return ctx;
-}

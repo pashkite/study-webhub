@@ -7,7 +7,7 @@ it('preserves choice and grades resumed exams once',()=>{
  const shuffled=mix(q)
  expect(shuffled.choices[shuffled.answerIndex]).toBe('cat')
  const exam={start:0,end:1000,questions:[q],index:0,picks:[1],flags:[false]}
- const d=submit({progress:{exam}} as StudyAppData,exam)
+ const d=submit({economy:{claimedRewardKeys:[],dailyActivity:{},coins:0},progress:{exam}} as unknown as StudyAppData,exam)
  expect(submit(d,exam)).toBe(d)
  expect(mistakes([...d.progress!.answers!,answer(q,0),answer(q,0)]).get('q')?.streak).toBe(2)
 })

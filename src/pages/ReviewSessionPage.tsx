@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import { getTodayKey } from '../core/date';
 import { calculateNextIntervalDays, getDueCards } from '../core/srs';
 import type { SrsRating } from '../core/types';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 import { getLanguageMeta } from '../subjects/registry';
 
 export function ReviewSessionPage() {

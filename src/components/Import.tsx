@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react'
 import {getTodayKey} from '../core/date'
-import {useApp} from '../store/AppContext'
+import {useApp} from '../store/useApp'
 import type {preview} from '../lib/rows'
 export function Import({subjectId,blockId,quiz}:{subjectId:string;blockId:string;quiz:boolean}){
  const {data,setData}=useApp()
@@ -33,7 +33,7 @@ export function Import({subjectId,blockId,quiz}:{subjectId:string;blockId:string
  w.postMessage({file,quiz,existing:quiz?data.quizQuestions.filter(same).map(q=>q.prompt):data.flashcards.filter(same).map(c=>c.front)})
  }}/>
  {loading&&'분석 중…'}
- {result&&<><pre className="max-h-44 overflow-auto">{result.errors.join('\n')}\n{result.valid.slice(0,10).map(r=>r.join(' · ')).join('\n')}</pre><button disabled={!result.valid.length} onClick={apply}>{result.valid.length}개 추가</button></>}
+ {result&&<><pre className="max-h-44 overflow-auto">{result.errors.join('\n')}{'\n'}{result.valid.slice(0,10).map(r=>r.join(' · ')).join('\n')}</pre><button disabled={!result.valid.length} onClick={apply}>{result.valid.length}개 추가</button></>}
  {(loading||result)&&<button onClick={cancel}>취소</button>}
  </details>
 }

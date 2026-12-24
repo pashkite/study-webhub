@@ -130,11 +130,14 @@ export class LocalStorageRepository {
       if(raw===null){this.seen.set(stateKey(ownerId),null);return null}
       const parsed=JSON.parse(raw)
       if(!Array.isArray(parsed?.subjects)) throw new Error('손상된 데이터')
-      this.seen.set(stateKey(ownerId),raw)
       const data = normalizeStudyAppData(parsed);
       const rawMeta = this.storage.getItem(syncMetaKey(ownerId));
       // 동기화 정보가 없는 이전 버전 데이터는 유실을 막기 위해 미저장으로 취급합니다.
-      const meta = parsed._sync ?? (rawMeta ? JSON.parse(rawMeta) : null);
+      let meta=parsed._sync
+      if(!meta&&rawMeta){
+        try{meta=JSON.parse(rawMeta)}catch{meta=null}
+      }
+      this.seen.set(stateKey(ownerId),raw)
       return {
         ownerId,
         data,
@@ -143,6 +146,7 @@ export class LocalStorageRepository {
           typeof meta?.baseVersion === 'string' ? meta.baseVersion : null,
       };
     } catch {
+      this.seen.delete(stateKey(ownerId))
       return null;
     }
   }
@@ -158,6 +162,9 @@ export class LocalStorageRepository {
     this.seen.set(key,raw)
   }
 
+  isCurrent(owner:string|null){
+ try{return this.storage?.getItem(stateKey(owner))===this.seen.get(stateKey(owner))}catch{return false}
+ }
   history(owner:string|null):{date:string,data:StudyAppData}[]{
     return JSON.parse(this.storage?.getItem(stateKey(owner)+':history')??'[]')
   }

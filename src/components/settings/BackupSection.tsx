@@ -7,7 +7,7 @@ import {
   readBackup,
   summarizeData,
 } from '../../lib/backup';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 const BUTTON_CLASS =
   'inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50';
@@ -61,6 +61,7 @@ export function BackupSection() {
           과목, 카드, 노트, 퀴즈, 코인, 방을 파일 하나로 저장합니다. 노트 내용이
           그대로 들어 있으니 다른 사람에게 보내지 마세요.
         </p>
+        <p className="text-xs">로컬과 로그인 기록은 분리됩니다. 로컬 기록을 옮기려면 로그인 전 파일로 저장하고 로그인 후 복원하세요. 기존 계정 기록은 먼저 백업해 주세요.</p>
       </div>
 
       <div className="flex flex-wrap gap-2">

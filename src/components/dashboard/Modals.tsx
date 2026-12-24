@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { BlockType } from '../../core/types';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import {
   BLOCK_TYPE_REGISTRY,
   LANGUAGE_REGISTRY,
@@ -9,7 +9,10 @@ import {
 } from '../../subjects/registry';
 import { ModalDialog } from '../ui/ModalDialog';
 
-export function AddSubjectModal({
+export function AddSubjectModal(props:Parameters<typeof AddSubjectModalForm>[0]){
+ return props.open?<AddSubjectModalForm {...props}/>:null
+}
+function AddSubjectModalForm({
   open,
   onClose,
 }: {
@@ -20,13 +23,6 @@ export function AddSubjectModal({
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(SUBJECT_COLOR_PRESETS[2]);
   const [languageHint, setLanguageHint] = useState<LanguageHint>('general');
-
-  useEffect(() => {
-    if (!open) return;
-    setName('');
-    setColor(SUBJECT_COLOR_PRESETS[2]);
-    setLanguageHint('general');
-  }, [open]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -120,7 +116,10 @@ export function AddSubjectModal({
   );
 }
 
-export function AddBlockModal({
+export function AddBlockModal(props:Parameters<typeof AddBlockModalForm>[0]){
+ return props.open?<AddBlockModalForm {...props}/>:null
+}
+function AddBlockModalForm({
   open,
   onClose,
   subjectId,
@@ -134,12 +133,6 @@ export function AddBlockModal({
 
   const [type, setType] = useState<BlockType>('flashcard');
   const [title, setTitle] = useState('');
-
-  useEffect(() => {
-    if (!open) return;
-    setType('flashcard');
-    setTitle('');
-  }, [open, subjectId]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();

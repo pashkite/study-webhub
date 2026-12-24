@@ -26,3 +26,30 @@ it('round trips v1 and rejects impossible dates and duplicate ids',async()=>{
  data.subjects.push(data.subjects[0])
  await expect(parse()).rejects.toThrow()
 })
+it('rejects invalid answers, references and damaged exam state',async()=>{
+ const data=createSeedData()
+ const parse=()=>readBackup(new File([JSON.stringify({app:'study-webhub',data,version:2,exportedAt:new Date().toISOString()})],'a'))
+ const q={id:'q',subjectId:'japanese',blockId:'kanji-quiz',choices:['甲','乙'],answerIndex:0,prompt:'問題'}
+ data.quizQuestions.push(q)
+ await expect(parse()).resolves.toBeDefined()
+ for(const n of [-1,0.5,2,1e50]){
+ q.answerIndex=n
+ await expect(parse()).rejects.toThrow()
+ }
+ q.answerIndex=0
+ q.blockId='missing'
+ await expect(parse()).rejects.toThrow()
+ q.blockId='kanji-quiz'
+ data.progress={exam:{index:2,start:1,end:2,questions:[q],picks:[0],flags:[false]}}
+ await expect(parse()).rejects.toThrow()
+})
+it('isolates three recent snapshots per owner',()=>{
+ const repo=new LocalStorageRepository(storage)
+ for(let i=0;i<5;i++){
+ const data=createSeedData()
+ data.economy.coins=i
+ repo.snapshot('a',data)
+ }
+ expect(repo.history('b')).toEqual([])
+ expect(repo.history('a').map(h=>h.data.economy.coins)).toEqual([4,3,2])
+})

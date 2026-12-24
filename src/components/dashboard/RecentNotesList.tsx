@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatRelativeTimeKo } from '../../core/date';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getBlockRoute } from '../../subjects/registry';
 
 export function RecentNotesList() {

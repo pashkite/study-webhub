@@ -2,7 +2,7 @@ import { ArrowRight, Coins } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { IsometricRoom } from '../../room/IsometricRoom';
 import { getHouseTier, getNextHouseTier } from '../../room/houseTiers';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 export function RoomPreviewCard() {
   const { data } = useApp();

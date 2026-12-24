@@ -1,4 +1,4 @@
-import {useApp} from '../store/AppContext'
+import {useApp} from '../store/useApp'
 import {getFootprint} from './layout'
 import {toScreen} from './isometric'
 import type {PlacedFurniture} from '../core/types'

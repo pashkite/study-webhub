@@ -1,5 +1,5 @@
 import {useState,useEffect} from 'react'
-import {useApp} from '../../store/AppContext'
+import {useApp} from '../../store/useApp'
 import {useClock} from '../../core/useClock'
 import {mistakes,shuffled,mix,submit} from '../../core/exam'
 import type {Exam,QuizQuestion} from '../../core/types'
@@ -20,7 +20,7 @@ export function ExamPanel({questions}:{questions:QuizQuestion[]}){
  })
  const results=data.progress?.results??[]
  if(exam)return <Running exam={exam}/>
- return <details className="panel">
+ return <details open={!!results.length} className="panel">
  <summary>모의시험 · 오답노트 ({list.length}) {results.length>0&&' · 최근 '+results.at(-1)?.score+'점'}</summary>
  <form onSubmit={event=>{
  event.preventDefault()
@@ -41,7 +41,7 @@ export function ExamPanel({questions}:{questions:QuizQuestion[]}){
  {results.slice(-5).map((r,i)=><p key={i}>{r.day} · {r.subjectId} / {r.blockId} · {r.score}점 ({r.score}%) · {r.seconds}초</p>)}
  <input placeholder="오답 검색" value={search} onChange={e=>find(e.target.value)}/>
  <select aria-label="숙달 여부" onChange={e=>set(e.target.value)}><option>오답</option><option>숙달</option></select>
- <button onClick={()=>order(!sort)}>{sort?'횟수순':'최근순'}</button>
+ <button type="button" onClick={()=>order(!sort)}>{sort?'횟수순':'최근순'}</button>
  {!list.length&&<p>해당 기록이 없습니다. 연속 두 번 맞히면 숙달로 이동합니다.</p>}
  {list.map(q=>{const m=wrong.get(q.id)!
  return <p key={q.id}>{q.prompt} · {m.count}회 ({m.last.day}) · 선택 {m.last.choice} / 정답 {q.choices[q.answerIndex]} · {q.explanation}</p>})}
@@ -51,7 +51,7 @@ function Running({exam:e}:{exam:Exam}){
  const {setData}=useApp()
  const now=useClock(1000)
  const q=e.questions[e.index]
- const patch=(change:Partial<Exam>)=>setData(d=>d.progress?.exam===e?{...d,progress:{...d.progress,exam:{...e,...change}}}:d)
+ const patch=(change:Partial<Exam>)=>setData(d=>Date.now()>=e.end?submit(d,e):d.progress?.exam===e?{...d,progress:{...d.progress,exam:{...e,...change}}}:d)
  useEffect(()=>{if(now>=e.end)setData(d=>submit(d,e))},[now,e,setData])
  return <section className="panel"><h3>모의시험 · {Math.max(0,Math.ceil((e.end-now)/1000))}초 남음 · 자동 저장</h3>
  {e.questions.map((question,index)=><button key={question.id} aria-pressed={index===e.index} onClick={()=>patch({index})}>{index+1}{e.flags[index]?'★':''}{e.picks[index]>=0?' ✓':''}</button>)}

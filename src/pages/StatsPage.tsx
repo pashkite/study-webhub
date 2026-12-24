@@ -5,7 +5,7 @@ import { StudyHeatmapCard } from '../components/dashboard/StudyHeatmapCard';
 import { getTodayKey } from '../core/date';
 import { calculateStudyStreak } from '../core/economy';
 import { getDueCards } from '../core/srs';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 
 export function StatsPage() {
   const { data } = useApp();

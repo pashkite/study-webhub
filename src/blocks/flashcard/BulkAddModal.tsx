@@ -8,7 +8,7 @@ import {
   removeDuplicates,
   type CardDraft,
 } from '../../decks/parseCards';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 const DAILY_OPTIONS = [5, 10, 20, 30];
 const PREVIEW_COUNT = 4;

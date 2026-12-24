@@ -1,4 +1,4 @@
-import {useApp} from '../store/AppContext'
+import {useApp} from '../store/useApp'
 import {useClock} from '../core/useClock'
 import {addDaysToDateKey as add,getTodayKey} from '../core/date'
 import type {Answer} from '../core/types'
@@ -7,7 +7,7 @@ export function Insights({full=false}:{full?:boolean}){
  const p=data.progress??{}
  const today=getTodayKey(new Date(useClock()))
  const answers=p.answers??[],sessions=p.sessions??[]
- const count=answers.filter(a=>a.day===today).length
+ const count=answers.filter(a=>a.day===today&&a.choice!=='미응답').length
  const mins=sessions.filter(a=>a.day===today).reduce((s,a)=>s+a.minutes,0)
  const goals=p.goals??[]
  const activity=data.economy.dailyActivity

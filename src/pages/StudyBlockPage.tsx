@@ -10,7 +10,7 @@ import {
 } from 'react-router-dom';
 import { AddBlockModal } from '../components/dashboard/Modals';
 import type { BlockConfig } from '../core/types';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 import { BlockRenderer } from '../subjects/BlockRenderer';
 import {
   findBlockInSubject,
