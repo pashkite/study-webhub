@@ -1,6 +1,6 @@
 import { BookOpenCheck, Cloud, CloudOff, Coins, Loader2 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { useApp } from '../../store/AppContext';
 import { AuthModal } from '../auth/AuthModal';
 import { PasswordModal } from '../auth/PasswordModal';
@@ -13,6 +13,13 @@ import { Sidebar } from './Sidebar';
 export function AppShell({ children }: { children: ReactNode }) {
   const { data, toasts, dismissToast, user, syncStatus } = useApp();
   const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  // 새 페이지는 맨 위부터 보여줍니다. 뒤로 가기에서는 보던 위치를 유지합니다.
+  useEffect(() => {
+    if (navigationType !== 'POP') window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+
   const [addSubjectOpen, setAddSubjectOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 

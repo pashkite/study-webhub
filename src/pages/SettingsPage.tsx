@@ -12,8 +12,10 @@ import {
   UserX,
 } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { AuthModal } from '../components/auth/AuthModal';
 import { DeleteAccountModal } from '../components/auth/DeleteAccountModal';
+import { isPrivacyPolicyReady } from '../lib/privacyConfig';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
 import { useApp } from '../store/AppContext';
 import { DEFAULT_PROFILE_NAME } from '../subjects/registry';
@@ -307,6 +309,14 @@ export function SettingsPage() {
             계정 삭제
           </button>
         </section>
+      )}
+
+      {isPrivacyPolicyReady && (
+        <p className="text-center text-xs text-slate-500">
+          <Link to="/privacy" className="underline hover:text-slate-800">
+            개인정보처리방침
+          </Link>
+        </p>
       )}
 
       <DeleteAccountModal

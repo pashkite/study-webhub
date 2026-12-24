@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
+import { isPrivacyPolicyReady } from './lib/privacyConfig';
 import { HomePage } from './pages/HomePage';
+import { PrivacyPage } from './pages/PrivacyPage';
 import { ReviewSessionPage } from './pages/ReviewSessionPage';
 import { RoomPage } from './pages/RoomPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -26,6 +28,9 @@ export default function App() {
               <Route path="/room" element={<RoomPage />} />
               <Route path="/stats" element={<StatsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
+              {isPrivacyPolicyReady && (
+                <Route path="/privacy" element={<PrivacyPage />} />
+              )}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AppShell>
