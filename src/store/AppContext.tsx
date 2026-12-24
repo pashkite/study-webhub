@@ -191,6 +191,8 @@ interface AppContextValue {
   // Profile & Settings
   updateProfile: (patch: Partial<StudyAppData['profile']>) => void;
   resetAllData: () => void;
+  /** 모든 학습 데이터를 백업 내용으로 바꿉니다. */
+  restoreData: (data: StudyAppData) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -927,6 +929,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     pushToast('학습 데이터를 초기화했습니다.');
   }, [pushToast, setData]);
 
+  const restoreData = useCallback(
+    (backup: StudyAppData) => {
+      setData(backup);
+      pushToast('백업을 불러왔습니다.');
+    },
+    [pushToast, setData]
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       data,
@@ -976,6 +986,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       upgradeHouseTier,
       updateProfile,
       resetAllData,
+      restoreData,
     }),
     [
       data,
@@ -1024,6 +1035,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       upgradeHouseTier,
       updateProfile,
       resetAllData,
+      restoreData,
     ]
   );
 
