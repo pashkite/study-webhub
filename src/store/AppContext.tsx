@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { getTodayKey } from '../core/date';
+import { addDaysToDateKey, getTodayKey } from '../core/date';
 import { earnStudyReward, spendCoins } from '../core/economy';
 import { applySrsReview } from '../core/srs';
 import type {
@@ -23,6 +23,7 @@ import type {
   StudyAppData,
   SubjectConfig,
 } from '../core/types';
+import { removeDuplicates, type CardDraft } from '../decks/parseCards';
 import { triggerHaptic } from '../lib/native';
 import { createSeedData } from '../lib/seed';
 import {
@@ -61,6 +62,14 @@ interface AddCardInput {
   reading?: string;
   back: string;
   example?: string;
+}
+
+interface AddCardsInput {
+  subjectId: string;
+  blockId: string;
+  cards: CardDraft[];
+  /** 하루에 새로 나올 카드 수. 나머지는 다음 날들로 미룹니다. */
+  perDay: number;
 }
 
 interface AddSubjectInput {
@@ -159,6 +168,7 @@ interface AppContextValue {
   deleteBlock: (subjectId: string, blockId: string) => void;
   // Flashcards
   addFlashcard: (input: AddCardInput) => FlashcardItem;
+  addFlashcards: (input: AddCardsInput) => void;
   reviewFlashcard: (cardId: string, rating: SrsRating) => { coinsEarned: number; duplicate: boolean };
   deleteFlashcard: (cardId: string) => void;
   // Notes
@@ -521,6 +531,43 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void triggerHaptic('light');
       pushToast('새 단어 카드가 추가되었습니다.');
       return newCard;
+    },
+    [pushToast, setData]
+  );
+
+  const addFlashcards = useCallback(
+    ({ subjectId, blockId, cards, perDay }: AddCardsInput) => {
+      const today = getTodayKey();
+      const createdAt = new Date().toISOString();
+      const batchId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      let addedCount = 0;
+
+      setData((prev) => {
+        const existing = prev.flashcards
+          .filter((c) => c.subjectId === subjectId && c.blockId === blockId)
+          .map((c) => c.front);
+        const newCards = removeDuplicates(cards, existing).map(
+          (card, index): FlashcardItem => ({
+            id: `card-${batchId}-${index}`,
+            subjectId,
+            blockId,
+            front: card.front,
+            reading: card.reading,
+            back: card.back,
+            example: card.example,
+            intervalDays: 0,
+            nextReviewDate: addDaysToDateKey(today, Math.floor(index / perDay)),
+            reviewCount: 0,
+            createdAt,
+          })
+        );
+        addedCount = newCards.length;
+        if (addedCount === 0) return prev;
+        return { ...prev, flashcards: [...prev.flashcards, ...newCards] };
+      });
+
+      void triggerHaptic('light');
+      pushToast(`카드 ${addedCount}장을 추가했습니다.`);
     },
     [pushToast, setData]
   );
@@ -967,6 +1014,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteSubject,
       deleteBlock,
       addFlashcard,
+      addFlashcards,
       reviewFlashcard,
       deleteFlashcard,
       saveNote,
@@ -1016,6 +1064,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       deleteSubject,
       deleteBlock,
       addFlashcard,
+      addFlashcards,
       reviewFlashcard,
       deleteFlashcard,
       saveNote,
