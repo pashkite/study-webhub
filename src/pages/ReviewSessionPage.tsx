@@ -5,6 +5,7 @@ import { getTodayKey } from '../core/date';
 import { calculateNextIntervalDays, getDueCards } from '../core/srs';
 import type { SrsRating } from '../core/types';
 import { useApp } from '../store/AppContext';
+import { getLanguageMeta } from '../subjects/registry';
 
 export function ReviewSessionPage() {
   const { data, reviewFlashcard } = useApp();
@@ -62,7 +63,7 @@ export function ReviewSessionPage() {
           ) : (
             <EyeOff className="h-3.5 w-3.5" />
           )}
-          발음/후리가나
+          {getLanguageMeta(currentSubject).readingLabel}
         </button>
       </div>
 
@@ -70,10 +71,14 @@ export function ReviewSessionPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center">
           <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-500" />
           <h2 className="mt-3 text-lg font-bold text-slate-900">
-            오늘의 복습을 모두 완료했습니다!
+            {data.flashcards.length === 0
+              ? '아직 등록된 카드가 없습니다.'
+              : '오늘의 복습을 모두 완료했습니다!'}
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            모은 코인으로 내 방을 꾸미거나 새 카드를 추가해 보세요.
+            {data.flashcards.length === 0
+              ? '홈에서 단어를 추가하면 복습을 시작할 수 있습니다.'
+              : '모은 코인으로 내 방을 꾸미거나 새 카드를 추가해 보세요.'}
           </p>
           <div className="mt-6 flex items-center justify-center gap-2">
             <Link

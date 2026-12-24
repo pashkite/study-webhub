@@ -9,8 +9,9 @@ import {
 import { useMemo, useState } from 'react';
 import { getTodayKey } from '../../core/date';
 import { calculateNextIntervalDays, isCardDue } from '../../core/srs';
-import type { SrsRating } from '../../core/types';
+import type { FlashcardItem, SrsRating } from '../../core/types';
 import { useApp } from '../../store/AppContext';
+import { getLanguageMeta } from '../../subjects/registry';
 import { AddCardModal } from './AddCardModal';
 
 export interface FlashcardBlockProps {
@@ -19,16 +20,11 @@ export interface FlashcardBlockProps {
 }
 
 export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
-  const { data, reviewFlashcard, deleteFlashcard } = useApp();
+  const { data, reviewFlashcard, deleteFlashcard, requestConfirm } = useApp();
   const today = getTodayKey();
 
   const subject = data.subjects.find((s) => s.id === subjectId);
-  const readingToggleLabel =
-    subject?.languageHint === 'ja'
-      ? '후리가나'
-      : subject?.languageHint === 'en'
-        ? '발음기호'
-        : '발음/읽기';
+  const readingToggleLabel = getLanguageMeta(subject).readingLabel;
 
   const blockCards = useMemo(
     () =>
@@ -65,6 +61,15 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
     if (dueCards.length === 0) {
       setPracticeIndex((prev) => prev + 1);
     }
+  };
+
+  const handleDelete = async (card: FlashcardItem) => {
+    const confirmed = await requestConfirm({
+      title: '카드를 삭제할까요?',
+      message: `'${card.front}' 카드와 복습 기록이 삭제되며 되돌릴 수 없습니다.`,
+      confirmLabel: '삭제',
+    });
+    if (confirmed) deleteFlashcard(card.id);
   };
 
   return (
@@ -304,7 +309,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                       </span>
                       <button
                         type="button"
-                        onClick={() => deleteFlashcard(card.id)}
+                        onClick={() => void handleDelete(card)}
                         aria-label={`${card.front} 삭제`}
                         className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600"
                       >

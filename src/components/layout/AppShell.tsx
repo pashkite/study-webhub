@@ -1,15 +1,18 @@
 import { BookOpenCheck, Cloud, CloudOff, Coins, Loader2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../../store/AppContext';
 import { AuthModal } from '../auth/AuthModal';
 import { PasswordModal } from '../auth/PasswordModal';
 import { AddSubjectModal } from '../dashboard/Modals';
+import { ConfirmDialog } from '../ui/ConfirmDialog';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 import { MobileTabBar } from './MobileTabBar';
 import { Sidebar } from './Sidebar';
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { data, toasts, dismissToast, user, syncStatus } = useApp();
+  const { pathname } = useLocation();
   const [addSubjectOpen, setAddSubjectOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -67,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Page Content */}
         <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-7">
-          {children}
+          <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
         </main>
       </div>
 
@@ -99,6 +102,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       />
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
       <PasswordModal />
+      <ConfirmDialog />
     </div>
   );
 }

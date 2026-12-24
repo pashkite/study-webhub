@@ -3,7 +3,9 @@ import type { BlockType } from '../../core/types';
 import { useApp } from '../../store/AppContext';
 import {
   BLOCK_TYPE_REGISTRY,
+  LANGUAGE_REGISTRY,
   SUBJECT_COLOR_PRESETS,
+  type LanguageHint,
 } from '../../subjects/registry';
 import { ModalDialog } from '../ui/ModalDialog';
 
@@ -17,9 +19,7 @@ export function AddSubjectModal({
   const { addSubject } = useApp();
   const [name, setName] = useState('');
   const [color, setColor] = useState<string>(SUBJECT_COLOR_PRESETS[2]);
-  const [languageHint, setLanguageHint] = useState<'en' | 'ja' | 'general'>(
-    'general'
-  );
+  const [languageHint, setLanguageHint] = useState<LanguageHint>('general');
 
   useEffect(() => {
     if (!open) return;
@@ -87,13 +87,15 @@ export function AddSubjectModal({
           <select
             value={languageHint}
             onChange={(e) =>
-              setLanguageHint(e.target.value as 'en' | 'ja' | 'general')
+              setLanguageHint(e.target.value as LanguageHint)
             }
             className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-400 focus:outline-none"
           >
-            <option value="general">일반 (보조 읽기)</option>
-            <option value="en">영어 (발음기호)</option>
-            <option value="ja">일본어 (후리가나)</option>
+            {Object.entries(LANGUAGE_REGISTRY).map(([key, meta]) => (
+              <option key={key} value={key}>
+                {meta.optionLabel}
+              </option>
+            ))}
           </select>
         </div>
 

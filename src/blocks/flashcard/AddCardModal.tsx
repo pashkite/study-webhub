@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ui/ModalDialog';
 import { useApp } from '../../store/AppContext';
+import { getLanguageMeta } from '../../subjects/registry';
 
 interface AddCardModalProps {
   open: boolean;
@@ -63,19 +64,7 @@ export function AddCardModal({
     setBlockId(firstBlock?.id ?? '');
   };
 
-  const readingLabel =
-    currentSubject?.languageHint === 'ja'
-      ? '후리가나 (선택)'
-      : currentSubject?.languageHint === 'en'
-        ? '발음기호 (선택)'
-        : '발음 / 읽기 (선택)';
-
-  const readingPlaceholder =
-    currentSubject?.languageHint === 'ja'
-      ? '예: けいけん'
-      : currentSubject?.languageHint === 'en'
-        ? '예: /juːˈbɪk.wɪ.təs/'
-        : '발음이나 보조 표기';
+  const language = getLanguageMeta(currentSubject);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -144,22 +133,20 @@ export function AddCardModal({
             autoFocus
             value={front}
             onChange={(e) => setFront(e.target.value)}
-            placeholder={
-              currentSubject?.languageHint === 'ja' ? '예: 経験' : '예: pragmatic'
-            }
+            placeholder={language.frontPlaceholder}
             className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
           />
         </div>
 
         <div>
           <label className="mb-1 block text-xs font-medium text-slate-600">
-            {readingLabel}
+            {language.readingLabel} (선택)
           </label>
           <input
             type="text"
             value={reading}
             onChange={(e) => setReading(e.target.value)}
-            placeholder={readingPlaceholder}
+            placeholder={language.readingPlaceholder}
             className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
           />
         </div>
@@ -173,7 +160,7 @@ export function AddCardModal({
             required
             value={back}
             onChange={(e) => setBack(e.target.value)}
-            placeholder="예: 실용적인, 현실적인"
+            placeholder={language.backPlaceholder}
             className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
           />
         </div>
