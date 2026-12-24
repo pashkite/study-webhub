@@ -147,7 +147,7 @@ interface AppContextValue {
   syncStatus: CloudSyncStatus;
   lastSyncedAt: string | null;
   syncError: string | null;
- localError:string;undo:()=>void;canUndo:boolean;setData:(update:(d:StudyAppData)=>StudyAppData)=>void;
+ redo:boolean;localError:string;undo:()=>void;canUndo:boolean;setData:(update:(d:StudyAppData)=>StudyAppData)=>void;
   signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
   signUpWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
   sendMagicLink: (email: string) => Promise<AuthActionResult>;
@@ -286,7 +286,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     authLoading,
     syncStatus,
     lastSyncedAt,
-    syncError,localError,undo,canUndo,setData,
+    syncError,localError,redo,undo,canUndo,setData,
     signOut,
     deleteAccount,
     syncNow,
@@ -781,7 +781,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const buyFurniture = useCallback(
     (furnitureId: string): boolean => {
       const item = getFurnitureById(furnitureId);
-      if (!item) return false;
+      if (!item||item.price<=0) return false;
       if (!spendCoins(data.economy, item.price)) {
         pushToast('코인이 부족합니다. 학습으로 코인을 모아보세요!', 'warning');
         return false;
@@ -991,7 +991,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       isCloudConfigured: isSupabaseConfigured,
       syncStatus,
       lastSyncedAt,
-      syncError,localError,undo,canUndo,setData,
+      syncError,localError,redo,undo,canUndo,setData,
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,
@@ -1041,7 +1041,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       authLoading,
       syncStatus,
       lastSyncedAt,
-      syncError,localError,undo,canUndo,setData,
+      syncError,localError,redo,undo,canUndo,setData,
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,

@@ -1,3 +1,4 @@
+import {RoomExtras} from '../room/RoomExtras'
 import {
   ArrowUpRight,
   Coins,
@@ -87,7 +88,7 @@ export function RoomPage() {
     room.ownedFurnitureIds.includes(item.id)
   );
   const shopItems = FURNITURE_CATALOG.filter(
-    (item) => category === 'all' || item.category === category
+    (item) => item.price>0&&(category === 'all' || item.category === category)
   );
 
   const selected = room.placed.find((p) => p.instanceId === selectedId);
@@ -141,7 +142,7 @@ export function RoomPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6"><RoomExtras/>
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

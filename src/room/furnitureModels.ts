@@ -57,6 +57,8 @@ function bookRow(x: number, y: number, z: number, length: number, seed: number):
 }
 
 const MODELS: Record<string, FurnitureModel> = {
+ trophy:{boxes:[[.15,.15,0,.7,.7,.14,'#7d4936'],[.4,.4,.14,.2,.2,.4,'#d68c19'],[.18,.18,.54,.64,.64,.45,'#ffcd44']]},
+ ...Object.fromEntries(['#accfeb','#f5a3b5','#72bb88','#e99542'].map((color,i)=>['bloom'+i,{boxes:[[.2,.2,0,.6,.6,.45,'#b77553'],[.45,.45,.45,.1,.1,.4,'#448953'],[.2,.2,.8,.6,.6,.4,color]]}])),
   desk: {
     boxes: [
       ...legs(3, 1.9, 1.7, WOOD_DARK),

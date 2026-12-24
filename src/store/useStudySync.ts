@@ -62,6 +62,7 @@ export function useStudySync(
 
   const [localError,setLocalError]=useState('')
   const failed=useRef(false)
+  const [redo,setRedo]=useState(false)
   const previous=useRef<StudyAppData|null>(null)
   const retry=useRef(0)
   const commit = useCallback((next: LocalStudyCache) => {
@@ -79,7 +80,7 @@ export function useStudySync(
       const prev = cacheRef.current;
       const data = typeof update === 'function' ? update(prev.data) : update;
       if(data!==prev.data){
- previous.current=prev.data
+ setRedo(false);previous.current=prev.data
  commit({...prev,data:{...data,modified:new Date().toISOString()},dirty:true})
  }
     },
@@ -87,8 +88,8 @@ export function useStudySync(
   );
 
   const undo=useCallback(()=>{
- if(previous.current){const old=previous.current;setData(old);previous.current=null}
- },[setData])
+ if(previous.current){const old=previous.current;setData(old);setRedo(!redo)}
+ },[setData,redo])
  const restoreData=useCallback((data:StudyAppData)=>{
  const before=cacheRef.current
  if(before.data!==cache.data)throw new Error()
@@ -385,7 +386,7 @@ export function useStudySync(
   }, [adoptRemote, enqueue, pushToast, requestConfirm]);
 
   return {
-    localError,undo,canUndo:!!previous.current,restoreData,
+    localError,redo,undo,canUndo:!!previous.current,restoreData,
     data: cache.data,
     setData,
     user,

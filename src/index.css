@@ -60,3 +60,8 @@
 .panel :is(button,input,select,a) { @apply m-1 max-w-full rounded-lg border border-slate-200 p-2 text-xs; }
 .panel :is(button:hover,button[aria-pressed=true]) { @apply bg-slate-800 text-white }
 .panel input[type=number]{width:5rem}
+@media(prefers-reduced-motion:no-preference){
+.pet {animation:rest 5s ease-in-out infinite}
+@keyframes rest {50%{transform:scaleY(.93)}}
+}
+.panel button:disabled{opacity:.55;cursor:default}

@@ -1,3 +1,4 @@
+import {Pet} from './Pet'
 import {
   useEffect,
   useRef,
@@ -287,6 +288,7 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
         floor={getRoomStyle('floor', room.floorStyleId, tier)}
       />
 
+      <Pet tier={tier} placed={placed}/>
       {drawOrder.map((item) => {
         const name = getFurnitureById(item.furnitureId)?.name ?? '가구';
         const isSelected = item.instanceId === selectedId;

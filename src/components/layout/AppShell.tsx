@@ -12,7 +12,7 @@ import { MobileTabBar } from './MobileTabBar';
 import { Sidebar } from './Sidebar';
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { localError,undo,canUndo,data, toasts, dismissToast, user, syncStatus } = useApp();
+  const { localError,redo,undo,canUndo,data, toasts, dismissToast, user, syncStatus } = useApp();
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
 
@@ -95,7 +95,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {/* Page Content */}
         <main className="mx-auto w-full max-w-[1360px] flex-1 px-4 pt-5 pb-24 sm:px-6 lg:px-8 lg:py-7">
-          {canUndo&&<button className="mb-2 text-xs underline" onClick={undo}>직전 변경 취소</button>}
+          {canUndo&&<button className="mb-2 text-xs underline" onClick={undo}>{redo?'다시 실행':'직전 변경 취소'}</button>}
           <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
         </main>
       </div>
