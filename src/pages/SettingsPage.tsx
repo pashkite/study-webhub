@@ -9,9 +9,11 @@ import {
   LogOut,
   RotateCcw,
   Smartphone,
+  UserX,
 } from 'lucide-react';
 import { useState } from 'react';
 import { AuthModal } from '../components/auth/AuthModal';
+import { DeleteAccountModal } from '../components/auth/DeleteAccountModal';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
 import { useApp } from '../store/AppContext';
 import { DEFAULT_PROFILE_NAME } from '../subjects/registry';
@@ -50,6 +52,7 @@ export function SettingsPage() {
   } = useApp();
   const [draftName, setDraftName] = useState<string | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const platform = getRuntimePlatform();
   const native = isNativePlatform();
   const displayName = draftName ?? data.profile.name;
@@ -286,6 +289,30 @@ export function SettingsPage() {
         </button>
       </section>
 
+      {/* Delete Account */}
+      {user && (
+        <section className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50/40 p-5">
+          <div>
+            <h2 className="text-sm font-bold text-rose-900">계정 삭제</h2>
+            <p className="mt-0.5 text-xs text-rose-700/80">
+              계정과 클라우드에 저장된 모든 학습 기록을 영구 삭제합니다.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteAccountOpen(true)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50"
+          >
+            <UserX className="h-3.5 w-3.5" />
+            계정 삭제
+          </button>
+        </section>
+      )}
+
+      <DeleteAccountModal
+        open={deleteAccountOpen}
+        onClose={() => setDeleteAccountOpen(false)}
+      />
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
     </div>
   );

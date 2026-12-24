@@ -292,6 +292,26 @@ export function useStudySync(
     }
   }, [pushToast, sync]);
 
+  const deleteAccount = useCallback(async (): Promise<{ error?: string }> => {
+    if (!supabase || !userIdRef.current) {
+      return { error: '로그인이 필요합니다.' };
+    }
+    // 진행 중인 저장이 끝난 뒤에 삭제합니다.
+    await queueRef.current;
+    const { error } = await supabase.rpc('delete_own_account');
+    if (error) {
+      return {
+        error: '계정을 삭제하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+      };
+    }
+
+    // 미저장 변경이 없는 상태로 두면 로그아웃할 때 이 기기의 기록도 지워집니다.
+    commit({ ...cacheRef.current, dirty: false });
+    await supabase.auth.signOut({ scope: 'local' });
+    pushToast('계정과 학습 기록을 삭제했습니다.');
+    return {};
+  }, [commit, pushToast]);
+
   const syncNow = useCallback(async () => {
     const id = userIdRef.current;
     if (!id) return;
@@ -349,6 +369,7 @@ export function useStudySync(
     lastSyncedAt,
     syncError,
     signOut,
+    deleteAccount,
     syncNow,
     pullFromCloud,
   };
