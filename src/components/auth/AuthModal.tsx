@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import { useApp } from '../../store/AppContext';
 import { ModalDialog } from '../ui/ModalDialog';
 
-type AuthMode = 'signin' | 'signup' | 'magic';
+type AuthMode = 'signin' | 'signup' | 'magic' | 'reset';
 
 interface AuthModalProps {
   open: boolean;
@@ -15,6 +15,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
     signInWithPassword,
     signUpWithPassword,
     sendMagicLink,
+    sendPasswordReset,
     isCloudConfigured,
   } = useApp();
 
@@ -24,6 +25,8 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const needsPassword = mode === 'signin' || mode === 'signup';
 
   const resetMessages = () => {
     setErrorMessage(null);
@@ -45,7 +48,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
       return;
     }
 
-    if (mode !== 'magic' && password.length < 6) {
+    if (needsPassword && password.length < 6) {
       setErrorMessage('비밀번호는 6자 이상이어야 합니다.');
       return;
     }
@@ -72,6 +75,15 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
           return;
         }
         onClose();
+      } else if (mode === 'reset') {
+        const result = await sendPasswordReset(trimmedEmail);
+        if (result.error) {
+          setErrorMessage(result.error);
+          return;
+        }
+        setInfoMessage(
+          '가입된 이메일이라면 비밀번호 재설정 링크를 보냈습니다. 메일함에서 링크를 열어 주세요.'
+        );
       } else {
         const result = await sendMagicLink(trimmedEmail);
         if (result.error) {
@@ -158,7 +170,13 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
               />
             </div>
 
-            {mode !== 'magic' && (
+            {mode === 'reset' && (
+              <p className="text-xs leading-relaxed text-slate-500">
+                가입한 이메일로 새 비밀번호를 정할 수 있는 링크를 보내 드립니다.
+              </p>
+            )}
+
+            {needsPassword && (
               <div>
                 <label
                   htmlFor="auth-password"
@@ -179,6 +197,15 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-400 focus:outline-none"
                 />
+                {mode === 'signin' && (
+                  <button
+                    type="button"
+                    onClick={() => handleModeChange('reset')}
+                    className="mt-1.5 text-xs text-slate-500 underline hover:text-slate-800"
+                  >
+                    비밀번호를 잊으셨나요?
+                  </button>
+                )}
               </div>
             )}
 
@@ -201,7 +228,7 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
             >
               {submitting ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
-              ) : mode === 'magic' ? (
+              ) : !needsPassword ? (
                 <Mail className="h-4 w-4" />
               ) : (
                 <Cloud className="h-4 w-4" />
@@ -210,7 +237,9 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
                 ? '이메일로 로그인'
                 : mode === 'signup'
                   ? '계정 만들고 동기화 시작'
-                  : '로그인 링크 보내기'}
+                  : mode === 'magic'
+                    ? '로그인 링크 보내기'
+                    : '재설정 링크 보내기'}
             </button>
           </form>
 

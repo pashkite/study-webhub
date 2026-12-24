@@ -15,7 +15,7 @@ export function MarkdownNoteBlock({
   blockId,
   initialNoteId,
 }: MarkdownNoteBlockProps) {
-  const { data, saveNote, deleteNote } = useApp();
+  const { data, saveNote, editNote, deleteNote } = useApp();
 
   const blockNotes = useMemo(
     () =>
@@ -28,8 +28,6 @@ export function MarkdownNoteBlock({
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(
     initialNoteId ?? blockNotes[0]?.id ?? null
   );
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
   const [viewMode, setViewMode] = useState<'edit' | 'preview'>('preview');
 
   const selectedNote = useMemo(
@@ -38,25 +36,14 @@ export function MarkdownNoteBlock({
   );
 
   useEffect(() => {
-    if (initialNoteId && blockNotes.some((n) => n.id === initialNoteId)) {
-      setSelectedNoteId(initialNoteId);
-    } else if (
-      selectedNoteId &&
-      !blockNotes.some((n) => n.id === selectedNoteId)
-    ) {
-      setSelectedNoteId(blockNotes[0]?.id ?? null);
-    }
-  }, [blockNotes, initialNoteId, selectedNoteId]);
+    if (initialNoteId) setSelectedNoteId(initialNoteId);
+  }, [initialNoteId]);
 
   useEffect(() => {
-    if (selectedNote) {
-      setTitle(selectedNote.title);
-      setContent(selectedNote.content);
-    } else {
-      setTitle('');
-      setContent('');
+    if (selectedNoteId && !blockNotes.some((n) => n.id === selectedNoteId)) {
+      setSelectedNoteId(blockNotes[0]?.id ?? null);
     }
-  }, [selectedNote]);
+  }, [blockNotes, selectedNoteId]);
 
   const handleCreateNew = () => {
     const created = saveNote({
@@ -70,14 +57,14 @@ export function MarkdownNoteBlock({
   };
 
   const handleSave = () => {
-    const saved = saveNote({
-      id: selectedNote?.id,
+    if (!selectedNote) return;
+    saveNote({
+      id: selectedNote.id,
       subjectId,
       blockId,
-      title,
-      content,
+      title: selectedNote.title,
+      content: selectedNote.content,
     });
-    setSelectedNoteId(saved.id);
   };
 
   const handleDelete = (noteId: string) => {
@@ -87,10 +74,6 @@ export function MarkdownNoteBlock({
       setSelectedNoteId(next?.id ?? null);
     }
   };
-
-  const isDirty =
-    selectedNote !== null &&
-    (title !== selectedNote.title || content !== selectedNote.content);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -132,7 +115,7 @@ export function MarkdownNoteBlock({
                     <FileText className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-900">
-                        {note.title}
+                        {note.title.trim() || '제목 없는 노트'}
                       </p>
                       <p className="mt-0.5 text-[11px] text-slate-400">
                         {formatRelativeTimeKo(note.updatedAt)}
@@ -194,16 +177,13 @@ export function MarkdownNoteBlock({
 
               <div className="flex items-center gap-2">
                 <span className="text-[11px] text-slate-400">
-                  {formatRelativeTimeKo(selectedNote.updatedAt)}
+                  자동 저장 · {formatRelativeTimeKo(selectedNote.updatedAt)}
                 </span>
                 <button
                   type="button"
                   onClick={handleSave}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    isDirty
-                      ? 'bg-slate-800 text-white hover:bg-slate-900'
-                      : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
+                  title="입력한 내용은 자동으로 저장됩니다"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50"
                 >
                   <Save className="h-3.5 w-3.5" />
                   저장
@@ -224,14 +204,18 @@ export function MarkdownNoteBlock({
                 <div className="flex h-full flex-col gap-3">
                   <input
                     type="text"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    value={selectedNote.title}
+                    onChange={(e) =>
+                      editNote(selectedNote.id, { title: e.target.value })
+                    }
                     placeholder="노트 제목"
                     className="w-full border-b border-slate-100 pb-2 text-lg font-bold text-slate-900 placeholder:text-slate-400 focus:border-slate-300 focus:outline-none"
                   />
                   <textarea
-                    value={content}
-                    onChange={(e) => setContent(e.target.value)}
+                    value={selectedNote.content}
+                    onChange={(e) =>
+                      editNote(selectedNote.id, { content: e.target.value })
+                    }
                     placeholder="# 제목&#10;- 마크다운으로 학습 내용을 자유롭게 정리하세요."
                     className="min-h-[300px] w-full flex-1 resize-y font-mono text-sm leading-relaxed text-slate-700 placeholder:text-slate-400 focus:outline-none"
                   />
@@ -239,9 +223,9 @@ export function MarkdownNoteBlock({
               ) : (
                 <div>
                   <h2 className="mb-4 text-xl font-bold text-slate-900">
-                    {title}
+                    {selectedNote.title.trim() || '제목 없는 노트'}
                   </h2>
-                  <div>{renderMarkdownBlocks(content)}</div>
+                  <div>{renderMarkdownBlocks(selectedNote.content)}</div>
                 </div>
               )}
             </div>

@@ -3,6 +3,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -21,7 +22,12 @@ import type {
 } from '../core/types';
 import { triggerHaptic } from '../lib/native';
 import { createSeedData } from '../lib/seed';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import {
+  isFailedAuthLink,
+  isRecoveryLink,
+  isSupabaseConfigured,
+  supabase,
+} from '../lib/supabase';
 import { getFurnitureById } from '../room/furnitureCatalog';
 import { getHouseTier, getNextHouseTier } from '../room/houseTiers';
 import { BLOCK_TYPE_REGISTRY } from '../subjects/registry';
@@ -81,6 +87,15 @@ function mapAuthError(message: string): string {
   if (lower.includes('password should be at least')) {
     return '비밀번호는 6자 이상이어야 합니다.';
   }
+  if (lower.includes('should be different from the old password')) {
+    return '기존 비밀번호와 다른 비밀번호를 입력해 주세요.';
+  }
+  if (lower.includes('session missing')) {
+    return '로그인이 만료되었습니다. 재설정 메일을 다시 요청해 주세요.';
+  }
+  if (lower.includes('not authorized')) {
+    return '이 주소로는 메일을 보낼 수 없습니다. 관리자에게 문의해 주세요.';
+  }
   if (lower.includes('rate limit')) {
     return '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.';
   }
@@ -101,6 +116,10 @@ interface AppContextValue {
   signInWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
   signUpWithPassword: (email: string, password: string) => Promise<AuthActionResult>;
   sendMagicLink: (email: string) => Promise<AuthActionResult>;
+  sendPasswordReset: (email: string) => Promise<AuthActionResult>;
+  updatePassword: (password: string) => Promise<AuthActionResult>;
+  passwordModalOpen: boolean;
+  setPasswordModalOpen: (open: boolean) => void;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
   pullFromCloud: () => Promise<void>;
@@ -113,6 +132,11 @@ interface AppContextValue {
   deleteFlashcard: (cardId: string) => void;
   // Notes
   saveNote: (input: SaveNoteInput) => NoteItem;
+  /** 입력 중인 내용을 알림이나 보상 없이 바로 저장합니다. */
+  editNote: (
+    noteId: string,
+    patch: Partial<Pick<NoteItem, 'title' | 'content'>>
+  ) => void;
   deleteNote: (noteId: string) => void;
   // Quiz
   recordQuizResult: (subjectId: string, blockId: string, score: number) => void;
@@ -141,6 +165,7 @@ function slugifyId(text: string, fallbackPrefix: string): string {
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
 
   const pushToast = useCallback(
     (message: string, tone: ToastNotice['tone'] = 'neutral') => {
@@ -148,7 +173,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setToasts((prev) => [...prev.slice(-2), { id, message, tone }]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, 2800);
+      }, tone === 'warning' ? 6000 : 2800);
     },
     []
   );
@@ -169,6 +194,26 @@ export function AppProvider({ children }: { children: ReactNode }) {
     syncNow,
     pullFromCloud,
   } = useStudySync(pushToast);
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    if (isFailedAuthLink && window.location.hash) {
+      window.history.replaceState(null, '', window.location.pathname);
+      pushToast(
+        '이메일 링크가 만료되었거나 이미 사용되었습니다. 메일을 다시 요청해 주세요.',
+        'warning'
+      );
+    }
+
+    // 이 이벤트는 같은 브라우저의 다른 탭에도 전달되므로 링크로 연 탭에서만 창을 띄웁니다.
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY' && isRecoveryLink) {
+        setPasswordModalOpen(true);
+      }
+    });
+    return () => listener.subscription.unsubscribe();
+  }, [pushToast]);
 
   const signInWithPassword = useCallback(
     async (email: string, password: string): Promise<AuthActionResult> => {
@@ -229,6 +274,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return {};
     },
     []
+  );
+
+  const sendPasswordReset = useCallback(
+    async (email: string): Promise<AuthActionResult> => {
+      if (!supabase) {
+        return { error: 'Supabase가 설정되지 않았습니다.' };
+      }
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: window.location.origin,
+      });
+      return error ? { error: mapAuthError(error.message) } : {};
+    },
+    []
+  );
+
+  const updatePassword = useCallback(
+    async (password: string): Promise<AuthActionResult> => {
+      if (!supabase) {
+        return { error: 'Supabase가 설정되지 않았습니다.' };
+      }
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) {
+        return { error: mapAuthError(error.message) };
+      }
+      pushToast('비밀번호를 변경했습니다.');
+      return {};
+    },
+    [pushToast]
   );
 
   const addSubject = useCallback(
@@ -420,6 +493,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return savedNote;
     },
     [data.economy, pushToast, setData]
+  );
+
+  const editNote = useCallback<AppContextValue['editNote']>(
+    (noteId, patch) => {
+      setData((prev) => ({
+        ...prev,
+        notes: prev.notes.map((n) =>
+          n.id === noteId
+            ? { ...n, ...patch, updatedAt: new Date().toISOString() }
+            : n
+        ),
+      }));
+    },
+    [setData]
   );
 
   const deleteNote = useCallback(
@@ -640,6 +727,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,
+      sendPasswordReset,
+      updatePassword,
+      passwordModalOpen,
+      setPasswordModalOpen,
       signOut,
       syncNow,
       pullFromCloud,
@@ -649,6 +740,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reviewFlashcard,
       deleteFlashcard,
       saveNote,
+      editNote,
       deleteNote,
       recordQuizResult,
       completePomodoroSession,
@@ -671,6 +763,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       signInWithPassword,
       signUpWithPassword,
       sendMagicLink,
+      sendPasswordReset,
+      updatePassword,
+      passwordModalOpen,
+      setPasswordModalOpen,
       signOut,
       syncNow,
       pullFromCloud,
@@ -680,6 +776,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       reviewFlashcard,
       deleteFlashcard,
       saveNote,
+      editNote,
       deleteNote,
       recordQuizResult,
       completePomodoroSession,

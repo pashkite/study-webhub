@@ -3,6 +3,7 @@ import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../store/AppContext';
 import { AuthModal } from '../auth/AuthModal';
+import { PasswordModal } from '../auth/PasswordModal';
 import { AddSubjectModal } from '../dashboard/Modals';
 import { MobileTabBar } from './MobileTabBar';
 import { Sidebar } from './Sidebar';
@@ -97,6 +98,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         onClose={() => setAddSubjectOpen(false)}
       />
       <AuthModal open={authModalOpen} onClose={() => setAuthModalOpen(false)} />
+      <PasswordModal />
     </div>
   );
 }
