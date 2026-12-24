@@ -1,32 +1,54 @@
-# React + TypeScript + Vite
+# 공부방 · study-webhub
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19, TypeScript, Vite 8, Tailwind CSS 4로 만든 학습 관리 PWA입니다. 로그인 없이 브라우저에 저장할 수 있고 Supabase를 설정하면 계정별로 동기화합니다.
 
-Currently, two official plugins are available:
+## 개발
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Node.js 24와 npm 11로 검증했습니다.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+선택 사항으로 `.env.example`을 `.env.local`에 복사하고 `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`를 테스트 프로젝트의 URL과 공개 키로 설정합니다. 이전 `VITE_SUPABASE_ANON_KEY`도 읽습니다. VITE 변수는 클라이언트에 노출됩니다. 서비스 역할 키를 넣지 마세요. 로컬 모드에서는 두 값 모두 비워 두세요.
+
+## 학습 흐름
+
+- 홈에서 과목과 블록을 만듭니다. 단원별로 퀴즈 블록을 나누면 오답과 정답률도 분리됩니다. 모의시험은 선택한 블록에서 시작하며 다른 화면에 있는 동안에도 시간이 흐릅니다. 홈에서 이어서 풀 수 있습니다.
+- 카드에서 Space로 뒤집고 1, 2, 3으로 평가합니다. 신규 카드는 각각 10분, 1일, 3일 후 다시 나타납니다. 직전 변경 취소와 다시 실행은 현재 탭에서 한 단계씩 가능합니다.
+- 카드와 퀴즈 블록의 가져오기에서 예제 CSV를 받습니다. UTF-8 CSV와 XLSX 첫 시트의 첫 줄은 제목입니다. 카드 열은 앞면, 뜻, 읽기, 예문 순입니다. 퀴즈는 문제, 해설, 정답 번호(1부터), 보기 2~4개 순입니다. 최대 10MB입니다. 미리보기에서 오류를 확인하고 정상 행만 추가하세요.
+- 연속 2회 정답이면 숙달로 분류합니다. 과목별 시간은 완료된 25분 집중 세션만 합산합니다. 타이머는 홈을 벗어나면 종료됩니다. 과거의 풀이와 시간을 추정하지 않습니다.
+- 보상은 현지 날짜 기준으로 같은 카드·노트·퀴즈 블록에 하루 한 번 지급됩니다. 주간 퀘스트는 월요일에 시작합니다. 계절 보상은 1월, 4월, 7월, 10월에 변경됩니다.
+- 복습 알림은 앱을 열어 둔 동안 한 번만 보냅니다. 지원 여부와 권한은 브라우저에서 확인하세요. iOS에서는 홈 화면 설치가 필요합니다.
+
+## 데이터와 배포 준비
+
+기존 localStorage 원본은 보존합니다. IndexedDB에 해당 소유자의 기록이 없을 때 기존 데이터를 읽고 첫 저장 시 데이터와 동기화 버전을 한 트랜잭션에 기록합니다. 이전 앱과 새 앱을 동시에 편집하지 마세요. 구버전으로 돌아가면 새 기록을 읽을 수 없습니다. 기기 저장소 삭제 전 반드시 설정에서 JSON 파일을 내려받으세요.
+
+백업 v1과 v2를 읽고 v2로 내보냅니다. 파일 복원 직전 기록은 계정별로 최근 3개까지 보관합니다. JSON에는 개인 학습 자료가 포함됩니다. 로그인 전 로컬 기록과 계정 기록은 분리됩니다. 옮기려면 로컬 파일을 저장하고 로그인 후 계정 기록도 별도로 백업한 다음 복원하세요. 충돌 시 두 기록의 시각과 수량을 비교하고 덮어쓸 방향을 선택합니다.
+
+Supabase 마이그레이션은 `supabase/migrations`에 있습니다. 기존 테이블의 사용자별 유일 키, auth.users 삭제 연쇄, updated_at 열 정밀도, 정책과 트리거를 스테이징에서 확인한 뒤 적용 여부를 결정하세요. Auth 리디렉션 허용 주소도 설정하세요. 개인정보처리방침은 `src/lib/privacyConfig.ts`에 실제 운영자 정보를 모두 입력해야 표시됩니다.
+
+서비스 워커는 배포 빌드에서만 등록됩니다. HTTPS 또는 localhost에서 온라인으로 최초 로드한 뒤 오프라인 사용이 가능합니다. 업데이트 안내가 보이면 저장 완료 후 모든 탭을 닫고 다시 여세요.
+
+## 테스트
+
+운영 환경 변수가 없는 로컬 빌드를 사용하세요.
+
+```sh
+npm run build
+npm run lint
+npm test
+npm run preview -- --port 4180 --strictPort
+```
+
+다른 터미널에서 Python Playwright, openpyxl과 /usr/bin/chromium이 설치된 환경으로 실행합니다. 각 스크립트는 독립된 브라우저 컨텍스트를 엽니다.
+
+```sh
+python tests/browser.py
+python tests/large.py
+python tests/update.py
+```
+
+변경 내역, 측정 범위와 출시 전 확인 사항은 [작업 보고서](REPORT.md)에 정리했습니다.
