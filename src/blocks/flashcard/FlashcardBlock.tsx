@@ -23,7 +23,7 @@ export interface FlashcardBlockProps {
 }
 
 export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
-  const { data, reviewFlashcard, deleteFlashcard, requestConfirm } = useApp();
+  const { data,setData, reviewFlashcard, deleteFlashcard, requestConfirm } = useApp();
   const now=useClock();const today=getTodayKey(new Date(now));
 
   const subject = data.subjects.find((s) => s.id === subjectId);
@@ -42,6 +42,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
     [blockCards, today,now]
   );
 
+  const [limit,show]=useState(100)
   const [mode, setMode] = useState<'review' | 'list'>('review');
   const [showReading, setShowReading] = useState(
     data.profile.showReadingByDefault
@@ -298,7 +299,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {blockCards.map((card) => {
+              {blockCards.slice(0,limit).map((card) => {
                 const due = isCardDue(card, today);
                 return (
                   <li
@@ -331,6 +332,12 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                       >
                         {due ? '오늘 복습' : `${card.nextReviewDate}`}
                       </span>
+                      <button className="text-xs" onClick={()=>{
+ const front=prompt('앞면',card.front)?.trim()
+ if(!front)return
+ const back=prompt('뒷면',card.back)?.trim()
+ if(back)setData(d=>({...d,flashcards:d.flashcards.map(c=>c.id===card.id?{...c,front,back}:c)}))
+ }}>수정</button>
                       <button
                         type="button"
                         onClick={() => void handleDelete(card)}
@@ -343,6 +350,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                   </li>
                 );
               })}
+            {blockCards.length>limit&&<li><button onClick={()=>show(limit+100)}>100장 더 보기</button></li>}
             </ul>
           )}
         </div>

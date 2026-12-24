@@ -113,6 +113,7 @@ export interface RoomState {
 }
 
 export interface UserProfile {
+ theme?:'dark'|'light'|'system'
   name: string;
   showReadingByDefault: boolean;
 }

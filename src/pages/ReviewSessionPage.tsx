@@ -21,7 +21,8 @@ export function ReviewSessionPage() {
   const [showReading, setShowReading] = useState(
     data.profile.showReadingByDefault
   );
-  const [completedCount, setCompletedCount] = useState(0);
+  const [baseline]=useState(()=>data.flashcards.reduce((n,c)=>n+c.reviewCount,0))
+ const completedCount=Math.max(0,data.flashcards.reduce((n,c)=>n+c.reviewCount,0)-baseline)
 
   const currentCard = dueCards[0] ?? null;
   const currentSubject = currentCard
@@ -32,7 +33,7 @@ export function ReviewSessionPage() {
     if (!currentCard) return;
     reviewFlashcard(currentCard.id, rating);
     setFlipped(false);
-    setCompletedCount((c) => c + 1);
+
   };
 
   useCardKeys(!!currentCard,flipped,()=>setFlipped(!flipped),handleRate)

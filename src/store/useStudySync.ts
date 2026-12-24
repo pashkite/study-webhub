@@ -63,6 +63,7 @@ export function useStudySync(
   const [localError,setLocalError]=useState('')
   const failed=useRef(false)
   const [redo,setRedo]=useState(false)
+  const [canUndo,allowUndo]=useState(false)
   const previous=useRef<StudyAppData|null>(null)
   const retry=useRef(0)
   const commit = useCallback((next: LocalStudyCache) => {
@@ -80,7 +81,7 @@ export function useStudySync(
       const prev = cacheRef.current;
       const data = typeof update === 'function' ? update(prev.data) : update;
       if(data!==prev.data){
- setRedo(false);previous.current=prev.data
+ setRedo(false);allowUndo(true);previous.current=prev.data
  commit({...prev,data:{...data,modified:new Date().toISOString()},dirty:true})
  }
     },
@@ -96,7 +97,7 @@ export function useStudySync(
  studyRepository.snapshot(before.ownerId,before.data)
  const next={...before,data:{...data,modified:new Date().toISOString()},dirty:true}
  studyRepository.save(next)
- previous.current=null;cacheRef.current=next;setCache(next);failed.current=false;setLocalError('')
+ allowUndo(false);previous.current=null;cacheRef.current=next;setCache(next);failed.current=false;setLocalError('')
  pushToast('백업을 불러왔습니다.')
  },[cache.data,pushToast])
   const reportError = useCallback(
@@ -139,7 +140,7 @@ export function useStudySync(
   /** 클라우드 데이터를 이 기기의 기준으로 받아들입니다. */
   const adoptRemote = useCallback(
     (userId: string, data: StudyAppData, version: string) => {
-      previous.current=null;
+      allowUndo(false);previous.current=null;
       commit({ ownerId: userId, data, dirty: false, baseVersion: version });
 
       markSynced(version);
@@ -240,7 +241,7 @@ export function useStudySync(
         setAuthLoading(false);
 
         if(!changed)return
-        previous.current=null
+        allowUndo(false);previous.current=null
         phaseRef.current='pending';retry.current=0;setLastSyncedAt(null);setSyncError(null)
         failed.current=false;setLocalError('')
         const next=nextUserId?studyRepository.load(nextUserId)??{...studyRepository.loadGuest(),ownerId:nextUserId,data:createSeedData(),dirty:false,baseVersion:null}:studyRepository.loadGuest()
@@ -254,7 +255,7 @@ export function useStudySync(
       authListener.subscription.unsubscribe();
       userIdRef.current = null;
     };
-  }, [commit, sync]);
+  }, [sync]);
 
   useEffect(()=>{
     
@@ -280,7 +281,7 @@ export function useStudySync(
       if (failed.current||event.key!==stateKey(ownerId)||(ownerId&&dirty)) return;
       const stored = studyRepository.load(ownerId);
       if (!stored)return;
-      previous.current=null
+      allowUndo(false);previous.current=null
       cacheRef.current = stored;
       setCache(stored);
     };
@@ -334,7 +335,7 @@ export function useStudySync(
     await supabase.auth.signOut({ scope: 'local' });
     pushToast('계정과 학습 기록을 삭제했습니다.');
     return {};
-  }, [commit, pushToast]);
+  }, [pushToast]);
 
   const syncNow = useCallback(async () => {
     const id = userIdRef.current;
@@ -386,14 +387,14 @@ export function useStudySync(
   }, [adoptRemote, enqueue, pushToast, requestConfirm]);
 
   return {
-    localError,redo,undo,canUndo:!!previous.current,restoreData,
+    localError,redo,undo,canUndo,restoreData,
     data: cache.data,
     setData,
     user,
     authLoading,
-    syncStatus,
+    syncStatus:localError?"error" as const:syncStatus,
     lastSyncedAt,
-    syncError,
+    syncError:localError||syncError,
     signOut,
     deleteAccount,
     syncNow,

@@ -65,3 +65,23 @@
 @keyframes rest {50%{transform:scaleY(.93)}}
 }
 .panel button:disabled{opacity:.55;cursor:default}
+html.dark{
+ color-scheme:dark;
+ --color-white:#192434;
+ --color-slate-50:#0c1421;
+ --color-slate-100:#233046;
+ --color-slate-200:#37465c;
+ --color-slate-300:#53667b;
+ --color-slate-400:#a2b4ca;
+ --color-slate-500:#b4c3d9;
+ --color-slate-600:#c6d3e3;
+ --color-slate-700:#dbe3ed;
+ --color-slate-800:#e1eaf6;
+ --color-slate-900:#f0f6ff;
+}
+html.dark :is(body,#root,.panel){background:#101929;color:#e6edf8}
+html.dark .panel :is(summary,h3){color:#f0f6ff}
+html.dark .panel button:hover,html.dark .panel button[aria-pressed=true]{background:#334966}
+:focus-visible{outline:2px solid #4684d8;outline-offset:2px}
+@media(pointer:coarse){button,summary{min-height:42px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;animation-iteration-count:1!important}}
