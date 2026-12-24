@@ -20,8 +20,8 @@ export function RoomPreviewCard() {
       </h2>
 
       {/* Isometric Miniature Preview Container */}
-      <div className="mt-3 flex items-center justify-center rounded-xl bg-slate-50/90 px-2 py-3 ring-1 ring-slate-100">
-        <IsometricRoom room={data.room} maxWidth={230} />
+      <div className="mt-3 flex items-center justify-center rounded-xl bg-gradient-to-b from-[#EEF2FA] to-[#E1E7F3] px-3 py-3">
+        <IsometricRoom room={data.room} maxWidth={420} />
       </div>
 
       {/* Progress & Coins */}

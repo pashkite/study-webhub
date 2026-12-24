@@ -16,6 +16,7 @@ import type {
   BlockType,
   FlashcardItem,
   NoteItem,
+  PlacedFurniture,
   QuizQuestion,
   RewardEvent,
   SrsRating,
@@ -30,8 +31,19 @@ import {
   isSupabaseConfigured,
   supabase,
 } from '../lib/supabase';
-import { getFurnitureById, getFurnitureLayer } from '../room/furnitureCatalog';
-import { getHouseTier, getNextHouseTier } from '../room/houseTiers';
+import { getFurnitureById } from '../room/furnitureCatalog';
+import {
+  getHouseTier,
+  getNextHouseTier,
+  type HouseTier,
+} from '../room/houseTiers';
+import {
+  countOwned,
+  countPlaced,
+  findFreeSpot,
+  moveItem,
+  rotateItem,
+} from '../room/layout';
 import { getRoomStyle, type RoomStyleKind } from '../room/roomStyles';
 import { BLOCK_TYPE_REGISTRY } from '../subjects/registry';
 import { useStudySync, type CloudSyncStatus } from './useStudySync';
@@ -165,9 +177,14 @@ interface AppContextValue {
   completePomodoroSession: () => void;
   // Room & Economy
   buyFurniture: (furnitureId: string) => boolean;
-  placeFurniture: (furnitureId: string, x: number, y: number) => boolean;
-  removeFurniture: (furnitureId: string) => void;
-  flipFurniture: (furnitureId: string) => void;
+  /** 보관 중인 가구를 빈자리에 꺼내고 instanceId를 돌려줍니다. */
+  addFurnitureToRoom: (furnitureId: string) => string | null;
+  moveFurniture: (
+    instanceId: string,
+    target: Pick<PlacedFurniture, 'x' | 'y' | 'wall'>
+  ) => void;
+  rotateFurniture: (instanceId: string) => void;
+  storeFurniture: (instanceId: string) => void;
   buyRoomStyle: (kind: RoomStyleKind, styleId: string) => boolean;
   applyRoomStyle: (kind: RoomStyleKind, styleId: string) => void;
   upgradeHouseTier: () => boolean;
@@ -711,12 +728,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     (furnitureId: string): boolean => {
       const item = getFurnitureById(furnitureId);
       if (!item) return false;
-      if (data.room.ownedFurnitureIds.includes(furnitureId)) {
-        pushToast('이미 보유 중인 가구입니다.');
-        return false;
-      }
-      const nextEconomy = spendCoins(data.economy, item.price);
-      if (!nextEconomy) {
+      if (!spendCoins(data.economy, item.price)) {
         pushToast('코인이 부족합니다. 학습으로 코인을 모아보세요!', 'warning');
         return false;
       }
@@ -738,81 +750,89 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pushToast(`'${item.name}'을(를) 구매했습니다!`, 'reward');
       return true;
     },
-    [data.economy, data.room.ownedFurnitureIds, pushToast, setData]
+    [data.economy, pushToast, setData]
   );
 
-  const placeFurniture = useCallback(
-    (furnitureId: string, x: number, y: number): boolean => {
-      const { room } = data;
-      const tier = getHouseTier(room.tierId);
-      if (x < 0 || y < 0 || x >= tier.width || y >= tier.height) return false;
-      if (!room.ownedFurnitureIds.includes(furnitureId)) return false;
-
-      const layer = getFurnitureLayer(furnitureId);
-      const current = room.placed.find((p) => p.furnitureId === furnitureId);
-      const occupant = room.placed.find(
-        (p) =>
-          p.x === x &&
-          p.y === y &&
-          p.furnitureId !== furnitureId &&
-          getFurnitureLayer(p.furnitureId) === layer
-      );
-      if (occupant && !current) {
-        pushToast('이미 가구가 있는 자리입니다. 다른 타일을 골라 주세요.');
-        return false;
-      }
-
-      // 이미 놓인 가구를 다른 가구 위로 옮기면 서로 자리를 바꿉니다.
-      const placed = room.placed.map((p) => {
-        if (p === current) return { ...p, x, y };
-        if (p === occupant && current) {
-          return { ...p, x: current.x, y: current.y };
+  const addFurnitureToRoom = useCallback(
+    (furnitureId: string): string | null => {
+      const instanceId = `placed-${furnitureId}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+      let added = false;
+      // 구매 직후에도 최신 상태를 기준으로 자리를 찾도록 업데이트 안에서 계산합니다.
+      setData((prev) => {
+        const { room } = prev;
+        if (countPlaced(room, furnitureId) >= countOwned(room, furnitureId)) {
+          return prev;
         }
-        return p;
-      });
-      if (!current) {
-        placed.push({
-          instanceId: `placed-${furnitureId}-${Date.now().toString(36)}`,
+        const spot = findFreeSpot(
           furnitureId,
-          x,
-          y,
-        });
+          instanceId,
+          room.placed,
+          getHouseTier(room.tierId)
+        );
+        if (!spot) return prev;
+        added = true;
+        return { ...prev, room: { ...room, placed: [...room.placed, spot] } };
+      });
+      if (!added) {
+        pushToast(
+          '놓을 자리가 없습니다. 다른 가구를 옮기거나 보관해 주세요.',
+          'warning'
+        );
+        return null;
       }
-      setData((prev) => ({ ...prev, room: { ...prev.room, placed } }));
       void triggerHaptic('light');
-      return true;
+      return instanceId;
     },
-    [data, pushToast, setData]
+    [pushToast, setData]
   );
 
-  const removeFurniture = useCallback(
-    (furnitureId: string) => {
-      setData((prev) => ({
-        ...prev,
-        room: {
-          ...prev.room,
-          placed: prev.room.placed.filter((p) => p.furnitureId !== furnitureId),
-        },
-      }));
-      void triggerHaptic('light');
+  /** 배치를 바꿉니다. 바꿀 수 없으면(null) 그대로 둡니다. */
+  const updatePlaced = useCallback(
+    (
+      update: (
+        placed: PlacedFurniture[],
+        tier: HouseTier
+      ) => PlacedFurniture[] | null
+    ): boolean => {
+      let changed = false;
+      setData((prev) => {
+        const placed = update(prev.room.placed, getHouseTier(prev.room.tierId));
+        if (!placed) return prev;
+        changed = true;
+        return { ...prev, room: { ...prev.room, placed } };
+      });
+      if (changed) void triggerHaptic('light');
+      return changed;
     },
     [setData]
   );
 
-  const flipFurniture = useCallback(
-    (furnitureId: string) => {
-      setData((prev) => ({
-        ...prev,
-        room: {
-          ...prev.room,
-          placed: prev.room.placed.map((p) =>
-            p.furnitureId === furnitureId ? { ...p, flipped: !p.flipped } : p
-          ),
-        },
-      }));
-      void triggerHaptic('light');
+  const moveFurniture = useCallback<AppContextValue['moveFurniture']>(
+    (instanceId, target) => {
+      updatePlaced((placed, tier) => moveItem(placed, instanceId, target, tier));
     },
-    [setData]
+    [updatePlaced]
+  );
+
+  const rotateFurniture = useCallback(
+    (instanceId: string) => {
+      const rotated = updatePlaced((placed, tier) =>
+        rotateItem(placed, instanceId, tier)
+      );
+      if (!rotated) {
+        pushToast('돌릴 공간이 부족합니다. 넓은 곳으로 옮겨 주세요.');
+      }
+    },
+    [pushToast, updatePlaced]
+  );
+
+  const storeFurniture = useCallback(
+    (instanceId: string) => {
+      updatePlaced((placed) =>
+        placed.filter((p) => p.instanceId !== instanceId)
+      );
+    },
+    [updatePlaced]
   );
 
   const applyRoomStyle = useCallback(
@@ -883,7 +903,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     void triggerHaptic('success');
     pushToast(
-      `축하합니다! ${nextTier.levelLabel} ${nextTier.name}(${nextTier.width}×${nextTier.height})로 이사했습니다!`,
+      `축하합니다! ${nextTier.levelLabel} ${nextTier.name}(으)로 이사했습니다!`,
       'reward'
     );
     return true;
@@ -944,9 +964,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       recordQuizResult,
       completePomodoroSession,
       buyFurniture,
-      placeFurniture,
-      removeFurniture,
-      flipFurniture,
+      addFurnitureToRoom,
+      moveFurniture,
+      rotateFurniture,
+      storeFurniture,
       buyRoomStyle,
       applyRoomStyle,
       upgradeHouseTier,
@@ -991,9 +1012,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       recordQuizResult,
       completePomodoroSession,
       buyFurniture,
-      placeFurniture,
-      removeFurniture,
-      flipFurniture,
+      addFurnitureToRoom,
+      moveFurniture,
+      rotateFurniture,
+      storeFurniture,
       buyRoomStyle,
       applyRoomStyle,
       upgradeHouseTier,

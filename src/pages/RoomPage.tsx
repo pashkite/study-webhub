@@ -1,11 +1,10 @@
 import {
   ArrowUpRight,
-  Check,
   Coins,
-  FlipHorizontal2,
   Package,
   PackageOpen,
   PaintRoller,
+  RotateCw,
   ShoppingBag,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -22,6 +21,7 @@ import {
   getHouseTier,
   getNextHouseTier,
 } from '../room/houseTiers';
+import { countOwned, countPlaced } from '../room/layout';
 import {
   DEFAULT_STYLE_ID,
   getStylesOfKind,
@@ -57,9 +57,10 @@ export function RoomPage() {
   const {
     data,
     buyFurniture,
-    placeFurniture,
-    removeFurniture,
-    flipFurniture,
+    addFurnitureToRoom,
+    moveFurniture,
+    rotateFurniture,
+    storeFurniture,
     buyRoomStyle,
     applyRoomStyle,
     upgradeHouseTier,
@@ -69,6 +70,7 @@ export function RoomPage() {
   const canvasRef = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<RoomTab>('inventory');
   const [category, setCategory] = useState<FurnitureCategory | 'all'>('all');
+  /** 선택한 가구의 instanceId */
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** 아직 사지 않았지만 방에 미리 적용해 보는 벽지·바닥 */
   const [previewStyle, setPreviewStyle] = useState<RoomStyle | null>(null);
@@ -85,13 +87,11 @@ export function RoomPage() {
     room.ownedFurnitureIds.includes(item.id)
   );
   const shopItems = FURNITURE_CATALOG.filter(
-    (item) =>
-      item.price > 0 && (category === 'all' || item.category === category)
+    (item) => category === 'all' || item.category === category
   );
 
-  const isPlaced = (furnitureId: string) =>
-    room.placed.some((p) => p.furnitureId === furnitureId);
-  const selectedItem = selectedId ? getFurnitureById(selectedId) : undefined;
+  const selected = room.placed.find((p) => p.instanceId === selectedId);
+  const selectedItem = selected && getFurnitureById(selected.furnitureId);
 
   const displayedRoom = {
     ...room,
@@ -100,7 +100,16 @@ export function RoomPage() {
   };
 
   const selectFromList = (furnitureId: string) => {
-    setSelectedId(furnitureId === selectedId ? null : furnitureId);
+    const instances = room.placed.filter((p) => p.furnitureId === furnitureId);
+    if (instances.length < countOwned(room, furnitureId)) {
+      // 보관 중인 것이 있으면 빈자리에 꺼냅니다.
+      const added = addFurnitureToRoom(furnitureId);
+      if (added) setSelectedId(added);
+    } else {
+      // 모두 놓여 있으면 누를 때마다 다음 가구를 선택합니다.
+      const current = instances.findIndex((p) => p.instanceId === selectedId);
+      setSelectedId(instances[(current + 1) % instances.length].instanceId);
+    }
     // 휴대폰에서는 목록이 방 아래에 있으므로 방이 보이도록 올립니다.
     canvasRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
@@ -114,7 +123,7 @@ export function RoomPage() {
   const handleBuyFurniture = (furnitureId: string) => {
     if (!buyFurniture(furnitureId)) return;
     changeTab('inventory');
-    setSelectedId(furnitureId);
+    setSelectedId(addFurnitureToRoom(furnitureId));
     canvasRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
 
@@ -154,65 +163,67 @@ export function RoomPage() {
           ref={canvasRef}
           className="scroll-mt-16 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 lg:col-span-7"
         >
-          <div className="rounded-xl bg-gradient-to-b from-sky-50 to-slate-100 px-2 py-3 ring-1 ring-slate-100 sm:p-5">
+          <div className="rounded-xl bg-gradient-to-b from-[#EEF2FA] to-[#E1E7F3] px-2 py-3 sm:p-5">
             <IsometricRoom
               room={displayedRoom}
               maxWidth={620}
               editor={{
                 selectedId,
                 onSelect: setSelectedId,
-                onPlace: placeFurniture,
+                onMove: moveFurniture,
+                onRotate: rotateFurniture,
               }}
             />
           </div>
 
           <div className="mt-3 flex min-h-9 flex-wrap items-center justify-between gap-2">
-            {selectedItem ? (
+            {selected && selectedItem ? (
               <>
                 <p className="text-xs text-slate-600">
                   <strong className="font-semibold text-slate-900">
                     {selectedItem.name}
                   </strong>{' '}
-                  {isPlaced(selectedItem.id)
-                    ? '· 끌거나 타일을 눌러 옮기세요'
-                    : '· 놓을 타일을 눌러 주세요'}
+                  {selectedItem.layer === 'wall'
+                    ? '· 벽을 따라 끌어서 옮기세요'
+                    : selectedItem.layer === 'small'
+                      ? '· 책상이나 침대 위에도 올릴 수 있어요'
+                      : '· 끌거나 빈 곳을 눌러 옮기세요'}
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {isPlaced(selectedItem.id) && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => flipFurniture(selectedItem.id)}
-                        className={TOOL_BUTTON_CLASS}
-                      >
-                        <FlipHorizontal2 className="h-3.5 w-3.5" />
-                        돌리기
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          removeFurniture(selectedItem.id);
-                          setSelectedId(null);
-                        }}
-                        className={TOOL_BUTTON_CLASS}
-                      >
-                        <PackageOpen className="h-3.5 w-3.5" />
-                        보관하기
-                      </button>
-                    </>
+                  {selectedItem.layer !== 'wall' && (
+                    <button
+                      type="button"
+                      onClick={() => rotateFurniture(selected.instanceId)}
+                      className={TOOL_BUTTON_CLASS}
+                    >
+                      <RotateCw className="h-3.5 w-3.5" />
+                      돌리기
+                    </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      storeFurniture(selected.instanceId);
+                      setSelectedId(null);
+                    }}
+                    className={TOOL_BUTTON_CLASS}
+                  >
+                    <PackageOpen className="h-3.5 w-3.5" />
+                    보관하기
+                  </button>
                   <button
                     type="button"
                     onClick={() => setSelectedId(null)}
                     className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
                   >
-                    {isPlaced(selectedItem.id) ? '완료' : '취소'}
+                    완료
                   </button>
                 </div>
               </>
             ) : (
               <p className="text-xs text-slate-500">
-                가구를 끌어서 옮기거나, 눌러서 돌리고 보관할 수 있어요.
+                가구를 끌어서 옮기거나, 눌러서 돌리고 보관할 수 있어요. 소품은 책상
+                위에 올려 보세요.
               </p>
             )}
           </div>
@@ -241,14 +252,18 @@ export function RoomPage() {
           <div className="-mx-1 mt-3 px-1 py-1 lg:max-h-[72vh] lg:overflow-y-auto">
             {tab === 'inventory' && (
               <div className="grid grid-cols-3 gap-2">
-                {ownedItems.map((item) => (
+                {ownedItems.map((item) => {
+                const stored =
+                  countOwned(room, item.id) - countPlaced(room, item.id);
+                const isSelected = selected?.furnitureId === item.id;
+                return (
                   <button
                     key={item.id}
                     type="button"
-                    aria-pressed={selectedId === item.id}
+                    aria-pressed={isSelected}
                     onClick={() => selectFromList(item.id)}
                     className={`flex flex-col items-center rounded-xl border px-1.5 py-2.5 text-center transition-colors ${
-                      selectedId === item.id
+                      isSelected
                         ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500'
                         : 'border-slate-200 bg-white hover:bg-slate-50'
                     }`}
@@ -259,15 +274,16 @@ export function RoomPage() {
                     </p>
                     <span
                       className={`mt-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                        isPlaced(item.id)
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-slate-100 text-slate-500'
+                        stored > 0
+                          ? 'bg-amber-50 text-amber-700'
+                          : 'bg-emerald-50 text-emerald-700'
                       }`}
                     >
-                      {isPlaced(item.id) ? '배치됨' : '보관 중'}
+                      {stored > 0 ? `보관 중 ${stored}개` : '배치됨'}
                     </span>
                   </button>
-                ))}
+                );
+                })}
               </div>
             )}
 
@@ -367,7 +383,7 @@ export function RoomPage() {
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   {shopItems.map((item) => {
-                    const owned = room.ownedFurnitureIds.includes(item.id);
+                    const owned = countOwned(room, item.id);
                     return (
                       <div
                         key={item.id}
@@ -378,17 +394,16 @@ export function RoomPage() {
                         </div>
                         <p className="mt-2 text-xs font-semibold text-slate-900">
                           {item.name}
+                          {owned > 0 && (
+                            <span className="ml-1 font-medium text-slate-400">
+                              보유 {owned}
+                            </span>
+                          )}
                         </p>
                         <p className="mt-0.5 mb-2.5 flex-1 text-[11px] leading-snug text-slate-500">
                           {item.description}
                         </p>
-                        {owned ? (
-                          <span className="inline-flex items-center justify-center gap-1 rounded-lg bg-slate-100 py-1.5 text-[11px] font-medium text-slate-500">
-                            <Check className="h-3 w-3" />
-                            보유 중
-                          </span>
-                        ) : (
-                          <button
+                        <button
                             type="button"
                             disabled={economy.coins < item.price}
                             onClick={() => handleBuyFurniture(item.id)}
@@ -397,7 +412,6 @@ export function RoomPage() {
                           >
                             {item.price.toLocaleString()} C
                           </button>
-                        )}
                       </div>
                     );
                   })}
@@ -414,7 +428,7 @@ export function RoomPage() {
               <p className="text-xs font-medium text-slate-400">주거 업그레이드</p>
               <h2 className="mt-0.5 text-base font-bold text-slate-900">
                 {nextTier
-                  ? `다음 목표: ${nextTier.levelLabel} ${nextTier.name} (${nextTier.width}×${nextTier.height})`
+                  ? `다음 목표: ${nextTier.levelLabel} ${nextTier.name}`
                   : `최고 단계 · ${tier.levelLabel} ${tier.name} 달성!`}
               </h2>
             </div>
@@ -468,7 +482,7 @@ export function RoomPage() {
                   <p className="text-[10px] font-semibold">{t.levelLabel}</p>
                   <p className="truncate text-[11px] font-medium">{t.name}</p>
                   <p className="text-[10px] opacity-75">
-                    {t.width}×{t.height}
+                    {t.width}×{t.height}칸
                   </p>
                 </div>
               );

@@ -1,4 +1,5 @@
 import type { HouseTier } from './houseTiers';
+import { shade } from './isometric';
 
 export type RoomStyleKind = 'wall' | 'floor';
 
@@ -48,12 +49,12 @@ function getDefaultStyle(kind: RoomStyleKind, tier: HouseTier): RoomStyle {
     : {
         id: DEFAULT_STYLE_ID,
         kind,
-        name: '기본 바닥',
+        name: '기본 마루',
         price: 0,
-        pattern: 'checker',
+        pattern: 'plank',
         primary: tier.floorColor,
         secondary: tier.floorAltColor,
-        accent: '#CBD5E1',
+        accent: shade(tier.floorAltColor, -0.14),
       };
 }
 
