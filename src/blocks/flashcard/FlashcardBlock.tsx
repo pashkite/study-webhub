@@ -1,4 +1,5 @@
 import {
+  BookPlus,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -13,6 +14,7 @@ import type { FlashcardItem, SrsRating } from '../../core/types';
 import { useApp } from '../../store/AppContext';
 import { getLanguageMeta } from '../../subjects/registry';
 import { AddCardModal } from './AddCardModal';
+import { BulkAddModal } from './BulkAddModal';
 
 export interface FlashcardBlockProps {
   subjectId: string;
@@ -46,6 +48,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
   const [flipped, setFlipped] = useState(false);
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [addOpen, setAddOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
   const activeQueue = dueCards.length > 0 ? dueCards : blockCards;
   const currentCard =
@@ -104,7 +107,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setShowReading((v) => !v)}
@@ -120,6 +123,15 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
               <EyeOff className="h-3.5 w-3.5" />
             )}
             {readingToggleLabel} {showReading ? 'ON' : 'OFF'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setBulkOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            <BookPlus className="h-3.5 w-3.5" />
+            여러 장 추가
           </button>
 
           <button
@@ -142,16 +154,26 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                 아직 등록된 카드가 없습니다.
               </p>
               <p className="mt-1 text-xs text-slate-500">
-                첫 단어 카드를 추가하고 SRS 복습을 시작해 보세요.
+                준비된 단어 자료를 담거나 직접 카드를 만들어 보세요.
               </p>
-              <button
-                type="button"
-                onClick={() => setAddOpen(true)}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-4 py-2 text-xs font-medium text-white hover:bg-slate-900"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                첫 카드 추가
-              </button>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBulkOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-4 py-2 text-xs font-medium text-white hover:bg-slate-900"
+                >
+                  <BookPlus className="h-3.5 w-3.5" />
+                  단어 자료 담기
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  직접 만들기
+                </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-4">
@@ -324,6 +346,12 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
         </div>
       )}
 
+      <BulkAddModal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        subjectId={subjectId}
+        blockId={blockId}
+      />
       <AddCardModal
         open={addOpen}
         onClose={() => setAddOpen(false)}
