@@ -30,8 +30,9 @@ import {
   isSupabaseConfigured,
   supabase,
 } from '../lib/supabase';
-import { getFurnitureById } from '../room/furnitureCatalog';
+import { getFurnitureById, getFurnitureLayer } from '../room/furnitureCatalog';
 import { getHouseTier, getNextHouseTier } from '../room/houseTiers';
+import { getRoomStyle, type RoomStyleKind } from '../room/roomStyles';
 import { BLOCK_TYPE_REGISTRY } from '../subjects/registry';
 import { useStudySync, type CloudSyncStatus } from './useStudySync';
 
@@ -138,6 +139,10 @@ interface AppContextValue {
   // Subject & Block management
   addSubject: (input: AddSubjectInput) => SubjectConfig;
   addBlockToSubject: (input: AddBlockInput) => string | null;
+  /** 과목과 그 안의 카드·노트·퀴즈를 모두 삭제합니다. */
+  deleteSubject: (subjectId: string) => void;
+  /** 블록과 그 안의 카드·노트·퀴즈를 모두 삭제합니다. */
+  deleteBlock: (subjectId: string, blockId: string) => void;
   // Flashcards
   addFlashcard: (input: AddCardInput) => FlashcardItem;
   reviewFlashcard: (cardId: string, rating: SrsRating) => { coinsEarned: number; duplicate: boolean };
@@ -159,7 +164,10 @@ interface AppContextValue {
   // Room & Economy
   buyFurniture: (furnitureId: string) => boolean;
   placeFurniture: (furnitureId: string, x: number, y: number) => boolean;
-  removeFurnitureAt: (x: number, y: number) => void;
+  removeFurniture: (furnitureId: string) => void;
+  flipFurniture: (furnitureId: string) => void;
+  buyRoomStyle: (kind: RoomStyleKind, styleId: string) => boolean;
+  applyRoomStyle: (kind: RoomStyleKind, styleId: string) => void;
   upgradeHouseTier: () => boolean;
   // Profile & Settings
   updateProfile: (patch: Partial<StudyAppData['profile']>) => void;
@@ -175,6 +183,29 @@ function slugifyId(text: string, fallbackPrefix: string): string {
     .replace(/[^a-z0-9가-힣]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return base || `${fallbackPrefix}-${Date.now().toString(36)}`;
+}
+
+/** 조건에 맞는 블록에 속한 학습 내용을 제거합니다. 코인과 학습 잔디는 유지됩니다. */
+function removeBlockContents(
+  data: StudyAppData,
+  matches: (subjectId: string, blockId: string) => boolean
+): StudyAppData {
+  const keep = (item: { subjectId: string; blockId: string }) =>
+    !matches(item.subjectId, item.blockId);
+  const removedKeys = new Set(
+    data.subjects.flatMap((s) =>
+      s.blocks.filter((b) => matches(s.id, b.id)).map((b) => `${s.id}:${b.id}`)
+    )
+  );
+  return {
+    ...data,
+    flashcards: data.flashcards.filter(keep),
+    notes: data.notes.filter(keep),
+    quizQuestions: data.quizQuestions.filter(keep),
+    quizRecords: Object.fromEntries(
+      Object.entries(data.quizRecords).filter(([key]) => !removedKeys.has(key))
+    ),
+  };
 }
 
 export function AppProvider({ children }: { children: ReactNode }) {
@@ -410,6 +441,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return blockId;
     },
     [data.subjects, pushToast, setData]
+  );
+
+  const deleteSubject = useCallback(
+    (subjectId: string) => {
+      setData((prev) => ({
+        ...removeBlockContents(prev, (sId) => sId === subjectId),
+        subjects: prev.subjects.filter((s) => s.id !== subjectId),
+      }));
+      pushToast('과목을 삭제했습니다.');
+    },
+    [pushToast, setData]
+  );
+
+  const deleteBlock = useCallback(
+    (subjectId: string, blockId: string) => {
+      setData((prev) => ({
+        ...removeBlockContents(
+          prev,
+          (sId, bId) => sId === subjectId && bId === blockId
+        ),
+        subjects: prev.subjects.map((s) =>
+          s.id === subjectId
+            ? { ...s, blocks: s.blocks.filter((b) => b.id !== blockId) }
+            : s
+        ),
+      }));
+      pushToast('블록을 삭제했습니다.');
+    },
+    [pushToast, setData]
   );
 
   const addFlashcard = useCallback(
@@ -680,47 +740,115 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const placeFurniture = useCallback(
     (furnitureId: string, x: number, y: number): boolean => {
-      const tier = getHouseTier(data.room.tierId);
+      const { room } = data;
+      const tier = getHouseTier(room.tierId);
       if (x < 0 || y < 0 || x >= tier.width || y >= tier.height) return false;
-      if (!data.room.ownedFurnitureIds.includes(furnitureId)) return false;
+      if (!room.ownedFurnitureIds.includes(furnitureId)) return false;
 
-      setData((prev) => {
-        // Remove existing furniture at target tile OR existing placement of same furnitureId (1 per owned item)
-        const filtered = prev.room.placed.filter(
-          (p) => !(p.x === x && p.y === y) && p.furnitureId !== furnitureId
-        );
-        return {
-          ...prev,
-          room: {
-            ...prev.room,
-            placed: [
-              ...filtered,
-              {
-                instanceId: `placed-${furnitureId}-${Date.now().toString(36)}`,
-                furnitureId,
-                x,
-                y,
-              },
-            ],
-          },
-        };
+      const layer = getFurnitureLayer(furnitureId);
+      const current = room.placed.find((p) => p.furnitureId === furnitureId);
+      const occupant = room.placed.find(
+        (p) =>
+          p.x === x &&
+          p.y === y &&
+          p.furnitureId !== furnitureId &&
+          getFurnitureLayer(p.furnitureId) === layer
+      );
+      if (occupant && !current) {
+        pushToast('이미 가구가 있는 자리입니다. 다른 타일을 골라 주세요.');
+        return false;
+      }
+
+      // 이미 놓인 가구를 다른 가구 위로 옮기면 서로 자리를 바꿉니다.
+      const placed = room.placed.map((p) => {
+        if (p === current) return { ...p, x, y };
+        if (p === occupant && current) {
+          return { ...p, x: current.x, y: current.y };
+        }
+        return p;
       });
+      if (!current) {
+        placed.push({
+          instanceId: `placed-${furnitureId}-${Date.now().toString(36)}`,
+          furnitureId,
+          x,
+          y,
+        });
+      }
+      setData((prev) => ({ ...prev, room: { ...prev.room, placed } }));
       void triggerHaptic('light');
       return true;
     },
-    [data.room.ownedFurnitureIds, data.room.tierId, setData]
+    [data, pushToast, setData]
   );
 
-  const removeFurnitureAt = useCallback((x: number, y: number) => {
-    setData((prev) => ({
-      ...prev,
-      room: {
-        ...prev.room,
-        placed: prev.room.placed.filter((p) => !(p.x === x && p.y === y)),
-      },
-    }));
-    void triggerHaptic('light');
-  }, [setData]);
+  const removeFurniture = useCallback(
+    (furnitureId: string) => {
+      setData((prev) => ({
+        ...prev,
+        room: {
+          ...prev.room,
+          placed: prev.room.placed.filter((p) => p.furnitureId !== furnitureId),
+        },
+      }));
+      void triggerHaptic('light');
+    },
+    [setData]
+  );
+
+  const flipFurniture = useCallback(
+    (furnitureId: string) => {
+      setData((prev) => ({
+        ...prev,
+        room: {
+          ...prev.room,
+          placed: prev.room.placed.map((p) =>
+            p.furnitureId === furnitureId ? { ...p, flipped: !p.flipped } : p
+          ),
+        },
+      }));
+      void triggerHaptic('light');
+    },
+    [setData]
+  );
+
+  const applyRoomStyle = useCallback(
+    (kind: RoomStyleKind, styleId: string) => {
+      setData((prev) => ({
+        ...prev,
+        room: {
+          ...prev.room,
+          [kind === 'wall' ? 'wallStyleId' : 'floorStyleId']: styleId,
+        },
+      }));
+    },
+    [setData]
+  );
+
+  const buyRoomStyle = useCallback(
+    (kind: RoomStyleKind, styleId: string): boolean => {
+      const style = getRoomStyle(kind, styleId, getHouseTier(data.room.tierId));
+      if (data.room.ownedStyleIds.includes(style.id)) return false;
+      const economy = spendCoins(data.economy, style.price);
+      if (!economy) {
+        pushToast('코인이 부족합니다. 학습으로 코인을 모아보세요!', 'warning');
+        return false;
+      }
+      setData((prev) => ({
+        ...prev,
+        economy: spendCoins(prev.economy, style.price) ?? prev.economy,
+        room: {
+          ...prev.room,
+          ownedStyleIds: [...prev.room.ownedStyleIds, style.id],
+        },
+      }));
+      applyRoomStyle(kind, style.id);
+      void triggerHaptic('success');
+      pushToast(`'${style.name}'을(를) 적용했습니다!`, 'reward');
+      return true;
+    },
+    [applyRoomStyle, data.economy, data.room, pushToast, setData]
+  );
 
   const upgradeHouseTier = useCallback((): boolean => {
     const nextTier = getNextHouseTier(data.room.tierId);
@@ -799,6 +927,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pullFromCloud,
       addSubject,
       addBlockToSubject,
+      deleteSubject,
+      deleteBlock,
       addFlashcard,
       reviewFlashcard,
       deleteFlashcard,
@@ -811,7 +941,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completePomodoroSession,
       buyFurniture,
       placeFurniture,
-      removeFurnitureAt,
+      removeFurniture,
+      flipFurniture,
+      buyRoomStyle,
+      applyRoomStyle,
       upgradeHouseTier,
       updateProfile,
       resetAllData,
@@ -840,6 +973,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       pullFromCloud,
       addSubject,
       addBlockToSubject,
+      deleteSubject,
+      deleteBlock,
       addFlashcard,
       reviewFlashcard,
       deleteFlashcard,
@@ -852,7 +987,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       completePomodoroSession,
       buyFurniture,
       placeFurniture,
-      removeFurnitureAt,
+      removeFurniture,
+      flipFurniture,
+      buyRoomStyle,
+      applyRoomStyle,
       upgradeHouseTier,
       updateProfile,
       resetAllData,

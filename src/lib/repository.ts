@@ -47,10 +47,10 @@ export function normalizeStudyAppData(raw: unknown): StudyAppData {
   const parsed = raw as Partial<StudyAppData>;
 
   return {
-    subjects:
-      Array.isArray(parsed.subjects) && parsed.subjects.length > 0
-        ? parsed.subjects
-        : fallback.subjects,
+    // 과목을 모두 지운 상태도 그대로 유지합니다.
+    subjects: Array.isArray(parsed.subjects)
+      ? parsed.subjects
+      : fallback.subjects,
     flashcards: Array.isArray(parsed.flashcards)
       ? parsed.flashcards
       : fallback.flashcards,

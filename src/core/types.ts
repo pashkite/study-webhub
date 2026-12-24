@@ -91,12 +91,18 @@ export interface PlacedFurniture {
   furnitureId: string;
   x: number;
   y: number;
+  /** 좌우로 뒤집혀 있는지 */
+  flipped?: boolean;
 }
 
 export interface RoomState {
   tierId: number; // 1..5
   ownedFurnitureIds: string[];
   placed: PlacedFurniture[];
+  wallStyleId: string;
+  floorStyleId: string;
+  /** 구매한 벽지와 바닥 */
+  ownedStyleIds: string[];
 }
 
 export interface UserProfile {
