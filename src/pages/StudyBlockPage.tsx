@@ -1,7 +1,14 @@
-import { ArrowLeft, Plus } from 'lucide-react';
+import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  Navigate,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router-dom';
 import { AddBlockModal } from '../components/dashboard/Modals';
+import type { BlockConfig } from '../core/types';
 import { useApp } from '../store/AppContext';
 import { BlockRenderer } from '../subjects/BlockRenderer';
 import {
@@ -13,7 +20,8 @@ import {
 export function StudyBlockPage() {
   const { subjectId, blockId } = useParams();
   const [searchParams] = useSearchParams();
-  const { data } = useApp();
+  const navigate = useNavigate();
+  const { data, deleteSubject, deleteBlock, requestConfirm } = useApp();
   const [addBlockOpen, setAddBlockOpen] = useState(false);
 
   const subject = findSubjectById(data.subjects, subjectId);
@@ -46,6 +54,57 @@ export function StudyBlockPage() {
     findBlockInSubject(subject, blockId) ?? subject.blocks[0];
 
   const initialNoteId = searchParams.get('note') ?? undefined;
+
+  const describeContents = (blockIdFilter?: string) => {
+    const count = (items: { subjectId: string; blockId: string }[]) =>
+      items.filter(
+        (item) =>
+          item.subjectId === subject.id &&
+          (blockIdFilter === undefined || item.blockId === blockIdFilter)
+      ).length;
+    const cards = count(data.flashcards);
+    const notes = count(data.notes);
+    const questions = count(data.quizQuestions);
+    const parts = [
+      cards > 0 && `카드 ${cards}장`,
+      notes > 0 && `노트 ${notes}개`,
+      questions > 0 && `퀴즈 문제 ${questions}개`,
+    ].filter(Boolean);
+    return parts.length > 0
+      ? `안에 있는 ${parts.join(', ')}도 함께 삭제되며 되돌릴 수 없습니다.`
+      : '안에 저장된 학습 내용은 없습니다. 삭제하면 되돌릴 수 없습니다.';
+  };
+
+  const handleDeleteBlock = async (block: BlockConfig) => {
+    const confirmed = await requestConfirm({
+      title: `'${block.title}' 블록을 삭제할까요?`,
+      message: describeContents(block.id),
+      confirmLabel: '블록 삭제',
+    });
+    if (!confirmed) return;
+    const nextBlock = subject.blocks.find((b) => b.id !== block.id);
+    navigate(
+      nextBlock
+        ? getBlockRoute(subject.id, nextBlock.id)
+        : `/study/${subject.id}`,
+      { replace: true }
+    );
+    deleteBlock(subject.id, block.id);
+  };
+
+  const handleDeleteSubject = async () => {
+    const confirmed = await requestConfirm({
+      title: `'${subject.name}' 과목을 삭제할까요?`,
+      message: describeContents(),
+      confirmLabel: '과목 삭제',
+    });
+    if (!confirmed) return;
+    navigate('/', { replace: true });
+    deleteSubject(subject.id);
+  };
+
+  const deleteButtonClass =
+    'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600';
 
   return (
     <div className="space-y-5">
@@ -109,15 +168,37 @@ export function StudyBlockPage() {
       {/* Block Workspace */}
       {activeBlock ? (
         <BlockRenderer
+          key={`${subject.id}:${activeBlock.id}`}
           subjectId={subject.id}
           block={activeBlock}
           initialNoteId={initialNoteId}
         />
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500">
-          활성화된 학습 블록이 없습니다. 우측 상단의 블록 추가 버튼을 눌러 시작하세요.
+          아직 학습 블록이 없습니다. 위의 블록 추가 버튼을 눌러 시작하세요.
         </div>
       )}
+
+      {/* Delete Actions */}
+      <div className="flex flex-wrap justify-end gap-1 border-t border-slate-200 pt-3">
+        {activeBlock && (
+          <button
+            type="button"
+            onClick={() => void handleDeleteBlock(activeBlock)}
+            className={deleteButtonClass}
+          >
+            <Trash2 className="h-3.5 w-3.5" />이 블록 삭제
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => void handleDeleteSubject()}
+          className={deleteButtonClass}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+          과목 삭제
+        </button>
+      </div>
 
       <AddBlockModal
         open={addBlockOpen}

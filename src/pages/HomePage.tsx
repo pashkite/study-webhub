@@ -2,7 +2,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { AddCardModal } from '../blocks/flashcard/AddCardModal';
 import { FocusTimerCard } from '../components/dashboard/FocusTimerCard';
-import { AddBlockModal } from '../components/dashboard/Modals';
+import { AddBlockModal, AddSubjectModal } from '../components/dashboard/Modals';
 import { RecentNotesList } from '../components/dashboard/RecentNotesList';
 import { RoomPreviewCard } from '../components/dashboard/RoomPreviewCard';
 import { StudyHeatmapCard } from '../components/dashboard/StudyHeatmapCard';
@@ -11,6 +11,7 @@ import { TodayReviewCard } from '../components/dashboard/TodayReviewCard';
 
 export function HomePage() {
   const [addCardOpen, setAddCardOpen] = useState(false);
+  const [addSubjectOpen, setAddSubjectOpen] = useState(false);
   const [blockModalSubjectId, setBlockModalSubjectId] = useState<string | null>(
     null
   );
@@ -36,6 +37,7 @@ export function HomePage() {
         <TodayReviewCard />
         <SubjectModulesGrid
           onAddBlock={(subjectId) => setBlockModalSubjectId(subjectId)}
+          onAddSubject={() => setAddSubjectOpen(true)}
         />
         <RecentNotesList />
       </div>
@@ -50,6 +52,11 @@ export function HomePage() {
       <AddCardModal
         open={addCardOpen}
         onClose={() => setAddCardOpen(false)}
+      />
+
+      <AddSubjectModal
+        open={addSubjectOpen}
+        onClose={() => setAddSubjectOpen(false)}
       />
 
       <AddBlockModal

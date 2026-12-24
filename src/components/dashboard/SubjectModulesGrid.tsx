@@ -6,6 +6,7 @@ import { getBlockRoute } from '../../subjects/registry';
 
 interface SubjectModulesGridProps {
   onAddBlock: (subjectId: string) => void;
+  onAddSubject: () => void;
 }
 
 function BlockIcon({ type }: { type: BlockType }) {
@@ -19,7 +20,10 @@ function BlockIcon({ type }: { type: BlockType }) {
   }
 }
 
-export function SubjectModulesGrid({ onAddBlock }: SubjectModulesGridProps) {
+export function SubjectModulesGrid({
+  onAddBlock,
+  onAddSubject,
+}: SubjectModulesGridProps) {
   const { data } = useApp();
 
   const getBlockStatBadge = (subjectId: string, block: BlockConfig): string => {
@@ -41,7 +45,23 @@ export function SubjectModulesGrid({ onAddBlock }: SubjectModulesGridProps) {
 
   return (
     <section className="space-y-3">
-      <h2 className="text-base font-bold text-slate-900">과목 모듈</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-base font-bold text-slate-900">과목 모듈</h2>
+        <button
+          type="button"
+          onClick={onAddSubject}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          과목 추가
+        </button>
+      </div>
+
+      {data.subjects.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-10 text-center text-sm text-slate-500">
+          등록된 과목이 없습니다. 과목을 추가해 학습을 시작하세요.
+        </div>
+      )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {data.subjects.map((subject) => (
