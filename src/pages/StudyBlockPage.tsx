@@ -1,3 +1,4 @@
+import {Import} from '../components/Import'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import {
@@ -166,6 +167,7 @@ export function StudyBlockPage() {
       </div>
 
       {/* Block Workspace */}
+      {activeBlock&&activeBlock.type!=="note"&&<Import key={subject.id+":"+activeBlock.id} subjectId={subject.id} blockId={activeBlock.id} quiz={activeBlock.type==="quiz"}/>}
       {activeBlock ? (
         <BlockRenderer
           key={`${subject.id}:${activeBlock.id}`}

@@ -53,3 +53,10 @@
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+.panel { @apply mb-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700; overflow-wrap:anywhere }
+.panel :is(summary,h3) { @apply font-bold text-slate-900; }
+.panel :is(summary,button,a) { cursor:pointer }
+.panel :is(button,input,select,a) { @apply m-1 max-w-full rounded-lg border border-slate-200 p-2 text-xs; }
+.panel :is(button:hover,button[aria-pressed=true]) { @apply bg-slate-800 text-white }
+.panel input[type=number]{width:5rem}

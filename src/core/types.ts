@@ -119,6 +119,7 @@ export interface UserProfile {
 
 export interface StudyAppData {
  modified?:string;
+ progress?:Progress
   subjects: SubjectConfig[];
   flashcards: FlashcardItem[];
   notes: NoteItem[];
@@ -127,4 +128,23 @@ export interface StudyAppData {
   economy: EconomyState;
   room: RoomState;
   profile: UserProfile;
+}
+
+export interface Answer {
+ id:string; subjectId:string; blockId:string; day:string; choice:string; correct:boolean
+}
+export interface Exam {
+ start:number; end:number; index:number; questions:QuizQuestion[]; picks:number[]; flags:boolean[]
+}
+export interface Progress {
+ answers?:Answer[]
+ exam?:Exam
+ results?:{day:string;subjectId:string;blockId:string;score:number;seconds:number}[]
+ sessions?:{subjectId:string;day:string;minutes:number}[]
+ goals?:{name:string;date:string;count:number}[]
+ minutes?:number
+ target?:number
+ pet?:boolean
+ presets?:{name:string;tier:number;placed:PlacedFurniture[]}[]
+ claims?:string[]
 }

@@ -60,6 +60,7 @@ export function normalizeStudyAppData(raw: unknown): StudyAppData {
 
   return {
     modified:parsed.modified,
+    progress:parsed.progress,
     // 과목을 모두 지운 상태도 그대로 유지합니다.
     subjects: Array.isArray(parsed.subjects)
       ? parsed.subjects
