@@ -1,0 +1,99 @@
+{
+  "december": {
+    "id": "kowiktionary-en",
+    "url": "https://kaikki.org/kowiktionary/%EC%98%81%EC%96%B4/kaikki.org-dictionary-%EC%98%81%EC%96%B4.jsonl.gz",
+    "size": 3257539,
+    "etag": "\"6b26005d-31b4c3\"",
+    "last_modified": "Sat, 19 Dec 2026 03:56:13 GMT",
+    "extracted": "2026-12-19",
+    "wiktionary": "kowiktionary",
+    "dump": "2026-12-01"
+  },
+  "stardict": [
+    52276,
+    53875
+  ],
+  "ja_source": {
+    "source.wiktionary.date": "2026-10-01",
+    "source.wiktionary.license": "CC BY-SA 4.0",
+    "source.wiktionary.license_url": "https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content",
+    "source.wiktionary.rights_holder": "Wiktionary contributors",
+    "source.wiktionary.sha256": "911d2d956669703efd1f5fc459e9733c7359c340c7344e80f012a7b8eaac308b",
+    "source.wiktionary.url": "https://kaikki.org/kowiktionary/raw-wiktextract-data.jsonl.gz"
+  },
+  "results": {
+    "kanji": {
+      "독음 일치": 2388,
+      "기존 유지": 65,
+      "추가": 2272,
+      "복수·미확인 독음": 357,
+      "훈음 대조": 328
+    },
+    "ja": {
+      "미등재": 18745,
+      "표기·읽기": 4851,
+      "뜻·ID 모호": 2453,
+      "교차 근거 없음": 1068,
+      "추가": 1313,
+      "용법·품사 보류": 17
+    },
+    "en": {
+      "표제어": 13412,
+      "직접 풀이": 11690,
+      "필터 제외": 6980,
+      "복수 뜻": 2269,
+      "교차 근거 없음": 756,
+      "직접 풀이 없음": 1717,
+      "추가": 1072,
+      "ID 대조 불충분": 477,
+      "미등재": 7863,
+      "기존 유지": 134,
+      "복수 품사": 8
+    }
+  },
+  "next": {
+    "kanji": "04e0d",
+    "ja": "ja-001",
+    "en": "en-301"
+  },
+  "total_search": 26650,
+  "release": {
+    "sense-en.tsv": "1356f15405b5ee3190fd7138b7be44bdfd136135c239da3a0f8ff630c47b7454",
+    "sense-ja.tsv": "75076d64529d03d17823948e66a6a213921000f744ac51bef35ce8257a04a01e",
+    "sense-kanji.tsv": "d4a8a6f03b73d92260ad1445a892238d3cf5056a89277c29c73410aa1e99090d",
+    "wiktionary-upstream.md": "a7389945ec848438b8d454100e8534fccf1383a7e59b3c74f7b8d2c8f29931f1",
+    "CC-BY-SA-4.0.md": "cde7883b9050a1104f4ac19a1572aafd6e5d7323b68351aaf51fbf4beba54966",
+    "libhangul-notice.md": "b2be4661ea47b2808d202ae960468c0c06e453a0b677d27977f901c70302ea20",
+    "index.html": "0bd1355abbc215b71db95bd163a245605fc98ba4a26ce72b5acfac702e79a4e6"
+  },
+  "raw_dump": "미확보 · 부분 배포본 기준",
+  "card_overlap": 62,
+  "legacy_checks": {
+    "신규 교차 근거 없음": 333,
+    "뜻 부분 일치": 62,
+    "뜻 차이·확인 필요": 5
+  },
+  "new_card_checks": {
+    "신규 교차 근거 없음": 1520,
+    "뜻 부분 일치": 59,
+    "뜻 차이·확인 필요": 3
+  },
+  "updated_by_file": {
+    "ja_kanji_dict.json": 2272,
+    "ja_practical.json": 6,
+    "ja_n5.json": 50,
+    "ja_n4.json": 52,
+    "ja_n3.json": 244,
+    "ja_n2.json": 111,
+    "ja_n1.json": 192,
+    "ja_dictionary_ext.json": 658,
+    "en_basic.json": 41,
+    "en_practical.json": 7,
+    "en_toeic.json": 82,
+    "en_gongmuwon.json": 27,
+    "en_idioms.json": 1,
+    "en_dictionary_ext.json": 914
+  },
+  "priority_5502": 308,
+  "legacy_overlap": 67
+}

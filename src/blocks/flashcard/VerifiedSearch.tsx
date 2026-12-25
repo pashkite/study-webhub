@@ -2,10 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { indexWords, lookup } from '../../decks/dictionary';
 import { loadSearchData } from '../../decks/searchData';
 
+import type { CardDraft } from '../../decks/parseCards';
+type SelectWord = (card: CardDraft) => void;
 export function VerifiedSearch({
+  onSelect,
   defaultEnglish,
 }: {
   defaultEnglish: boolean;
+  onSelect: SelectWord;
 }) {
   const [english, setEnglish] = useState(defaultEnglish);
   return (
@@ -23,7 +27,7 @@ export function VerifiedSearch({
           </button>
         ))}
       </div>
-      <Results key={String(english)} english={english} />
+      <Results onSelect={onSelect} key={String(english)} english={english} />
       <div className="text-xs leading-relaxed text-slate-600 [&_a]:underline">
         {english ? (
           <p>
@@ -43,6 +47,7 @@ export function VerifiedSearch({
             </a>
           </p>
         )}
+        <p>한국어 위키낱말사전 기여자 · Kaikki · CC BY-SA 4.0 · 뜻 선별</p>
         <a href="/rights/index.html" target="_blank" rel="noreferrer">
           사전 출처 · 라이선스 · 수정 가능한 원본
         </a>
@@ -50,16 +55,36 @@ export function VerifiedSearch({
     </section>
   );
 }
-function Results({ english }: { english: boolean }) {
+const indexes = new Map<boolean, Promise<ReturnType<typeof indexWords>>>();
+function getIndex(english: boolean) {
+  let pending = indexes.get(english);
+  if (!pending) {
+    pending = loadSearchData(english)
+      .then(indexWords)
+      .catch((error) => {
+        indexes.delete(english);
+        throw error;
+      });
+    indexes.set(english, pending);
+  }
+  return pending;
+}
+function Results({
+  english,
+  onSelect,
+}: {
+  english: boolean;
+  onSelect: SelectWord;
+}) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState<ReturnType<typeof indexWords>>();
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(20);
   useEffect(() => {
     let active = true;
-    loadSearchData(english)
-      .then((rows) => {
-        if (active) setIndex(indexWords(rows));
+    getIndex(english)
+      .then((index) => {
+        if (active) setIndex(index);
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -101,43 +126,88 @@ function Results({ english }: { english: boolean }) {
               ? '검색 결과 ' + results.length.toLocaleString('ko-KR') + '개'
               : index.length.toLocaleString('ko-KR') +
                 (english
-                  ? '개 · 선별한 명사 뜻과 미국식 발음'
-                  : '개 · 한자 65개에 한국어 뜻·독음 제공')}
+                  ? '개 · 일부 미국식 발음 제공'
+                  : '개 · 한국어 뜻과 한자음은 확인된 항목만 표시')}
       </p>
       {results.length > 0 && (
         <div key={query} className="max-h-64 overflow-y-auto">
           <ul className="divide-y divide-slate-200">
-            {results.slice(0, limit).map(([term, reading, ko, gloss, ref]) => (
-              <li className="py-2" key={term + ref + reading}>
-                <strong lang={english ? 'en' : 'ja'}>{term}</strong>
-                <span className="ml-2 text-slate-600">{reading}</span>
-                <span className="ml-2 text-xs text-slate-500">
-                  {english
-                    ? '명사 · 미국식'
-                    : ref.endsWith('획')
-                      ? 'KANJIDIC2 · ' + ref
-                      : 'JMdict · ' + ref}
-                </span>
-                {ko && (
-                  <p className="mt-1 font-medium text-teal-800">
-                    {ko.split('\n').map((m, i, a) => (
-                      <span key={m} className="block">
-                        {a.length > 1 ? i + 1 + '. ' : ''}
-                        {m}
+            {results
+              .slice(0, limit)
+              .map(([term, reading, ko, gloss, ref, origin]) => (
+                <li className="py-2" key={term + ref + reading}>
+                  <strong lang={english ? 'en' : 'ja'}>{term}</strong>
+                  <span className="ml-2 text-slate-600">{reading}</span>
+                  <span className="ml-2 text-xs text-slate-500">
+                    {english
+                      ? (origin?.pos ?? '명사 · 미국식')
+                      : ref.endsWith('획')
+                        ? 'KANJIDIC2 · ' + ref
+                        : 'JMdict · ' + ref}
+                  </span>
+                  {ko && (
+                    <p className="mt-1 font-medium text-teal-800">
+                      {ko.split('\n').map((m, i, a) => (
+                        <span key={m} className="block">
+                          {a.length > 1 ? i + 1 + '. ' : ''}
+                          {m}
+                        </span>
+                      ))}
+                    </p>
+                  )}
+                  {origin && (
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                      <span>
+                        {origin.kind === 'kanji'
+                          ? ko.includes(' · ')
+                            ? '훈 · 음'
+                            : '한국 한자음'
+                          : origin.kind === 'ja'
+                            ? origin.pos + ' · 자동 대조'
+                            : '자동 대조'}
                       </span>
-                    ))}
-                  </p>
-                )}
-                {gloss && (
-                  <p
-                    lang="en"
-                    className="mt-1 whitespace-pre-line text-xs leading-relaxed"
-                  >
-                    {gloss}
-                  </p>
-                )}
-              </li>
-            ))}
+                      <a
+                        href={origin.url}
+                        className="break-all underline"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        원문 · {origin.id}
+                      </a>
+                      {origin.kind !== 'kanji' && (
+                        <button
+                          type="button"
+                          className="rounded-lg bg-slate-100 px-3 py-2 font-semibold text-slate-800"
+                          onClick={() =>
+                            onSelect({
+                              front: term,
+                              reading: reading || undefined,
+                              back:
+                                ko +
+                                ' (' +
+                                origin.pos +
+                                ') · 한국어 위키낱말사전 기여자 / Kaikki · CC BY-SA 4.0 · 선별 ' +
+                                origin.id +
+                                ' ' +
+                                origin.url,
+                            })
+                          }
+                        >
+                          카드로 담기
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {gloss && (
+                    <p
+                      lang="en"
+                      className="mt-1 whitespace-pre-line text-xs leading-relaxed"
+                    >
+                      {gloss}
+                    </p>
+                  )}
+                </li>
+              ))}
           </ul>
           {results.length > limit && (
             <button

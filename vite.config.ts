@@ -5,6 +5,10 @@ import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
 const checkpoint = JSON.parse(readFileSync('audit/release6.json', 'utf8'));
+const supplement = JSON.parse(readFileSync('audit/release7.json', 'utf8'));
+for (const [name, digest] of Object.entries(supplement.release)) {
+  checkpoint.sha256['public/rights/' + name] = digest;
+}
 const rights = readdirSync('public/rights').map((file) => '/rights/' + file);
 
 function dictionaryAssets(): Plugin {

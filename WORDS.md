@@ -1,3 +1,26 @@
+# 단어 검수 7차 · 공개 사본 전수 대조
+
+[필드별 결과](audit/release7.json) · [47,566행 판정](audit/status7.csv) · [다운로드 URL과 SHA256](audit/references7.json) · [표시·라이선스](public/rights/index.html)
+
+**범위.** 47,566개 후보를 고정된 공개 부분 사본과 대조했다. 12월 한국어 위키낱말사전 전체 JSONL.gz는 네트워크 정책으로 확보하지 못했다. 이번 숫자는 전체 덤프의 뜻 개수나 수동 검수 완료 개수가 아니다. 미등재는 이 사본의 해당 대조 키가 없다는 뜻이다. 아래 6차 이전 기록은 당시 기준이다.
+
+## 입력과 검증
+
+- 영어는 [tinyrack-net v2026.12.21.18](https://github.com/tinyrack-net/dictionary/releases/tag/v2026.12.21.18)의 한국어 위키낱말사전 영어 부분이다. manifest와 배포자 고지가 명시한 덤프는 2026-12-01, Kaikki 추출은 12-19다. [배포자 고지](public/rights/wiktionary-upstream.md)를 보존했다. 실제 해시는 내려받은 StarDict ZIP 및 manifest의 해시다. 원본 JSONL.gz의 해시로 대체하지 않는다. 한국어 직접 풀이 ol과 영어 위키낱말사전 번역 ul을 분리했다. StarDict 전체 색인의 고유 문자열 수와 읽은 풀이 수에는 후보가 아닌 행도 포함된다.
+- 직접 풀이 11,690개 표제어 중 품사별 단일 풀이, 동일 원어·품사·뜻을 갖는 Sisico 한국어 Wiktextract 사본의 고유 뜻 ID, KEngDic 또는 영어 위키낱말사전 동품사 번역과의 일치를 요구했다. Sisico의 원 추출일은 미확인이다. 한국어 사본끼리의 일치는 독립 검증으로 세지 않는다. KEngDic과 영어 위키는 대조용이며 계보상 독립을 보장하지 않는다. 수록한 한국어는 직접 풀이에서 온다. 기존 KEngDic 134개는 유지했다. 신규 1,072개에는 검증되지 않은 IPA를 붙이지 않았다. 5,502개 우선군에서 추가된 항목은 308개다.
+- 일본어는 [Kanjiyomi](https://github.com/kut7728/Kanjiyomi/tree/f0c284fbe7eee508d69771cf7bf75334035d4fc4)의 2026-10-15 빌드에 기록된 10월 1일 한국어 위키낱말사전 자료 중 wiktionary 행만 읽었다. DB 메타데이터의 덤프 해시와 직접 확인한 DB 해시는 구분한다. 원어·읽기 4,851개가 일치했다. 단일 사본 ID·짧은 한글 풀이, JMdict 일치와 적용 가능한 단일 뜻 묶음, 품사와 영어 대역을 통한 한영 대조를 거쳐 1,313개를 추가했다. 품사는 JMdict에서 왔고 #번호는 사본의 뜻 키로 위키의 영구 버전 ID가 아니다. JLPT-2-의 뜻은 단순 비교용이다.
+- 한자는 12월 위키 한자 자료 미확보로 [libhangul](https://github.com/libhangul/libhangul/blob/7aa71a1477093f8e26598e702bb74a08d880bf51/data/hanja/hanja.txt), Unihan kHangul, KANJIDIC2 korean_h를 대조했다. 세 자료의 공통 한글 음이 하나인 경우만 추가했다. 새 2,272개 중 328개는 libhangul 훈이 Unihan kDefinition과 KANJIDIC2의 공통 영어 대역을 거친 한국어 어휘와 일치했다. 나머지 1,944개는 음만 표시한다. 이독·훈 전체를 보증하지 않는다. 기존 65개는 변경하지 않았다.
+
+## 권리와 표시
+
+영어와 일본어 한국어 풀이를 별도 TSV에 저장했다. 원문과 사본의 뜻 ID, 가공 방식, 출처와 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)을 함께 유지한다. 카드는 사용자가 선택해 추가할 때만 뜻과 출처를 함께 복사한다. 공유 시 원문과 라이선스, 변경 고지를 유지해야 한다. 음원·예문·인용·별도 권리 고지 필드는 복제하지 않는다. 빈 뜻·활용형·불완전 표제어·복수 후보·외부 권리 표지 등을 필터링했다. 가공본이 제거한 원문 주석이나 개별 문서 이력은 확인할 수 없어 모든 외부 권리 예외를 확인했다고 볼 수 없다.
+
+[Wikimedia 약관 7절](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content)의 페이지 링크 기여자 표시 방식은 닷이 제공한 확인 내용에 근거했다. 공식 약관과 Kaikki, 한국어기초사전 페이지 직접 연결은 403으로 차단됐다. 공개 배포 명세에 국립국어원 일괄 내려받기 주소가 있으나 현재 비로그인 이용 가능 여부는 미확인이다. 키·로그인을 요청하지 않았고 해당 자료를 앱에 가져오지 않았다.
+
+## 카드와 잔여
+
+기존 [400장](audit/legacy7.csv)과 [신규 1,582장](audit/cards7.csv)을 구분했다. 뜻 일부 일치는 각각 62장과 59장이다. 차이 5장과 3장은 [문맥 판정](audit/context7.csv)에 기록했다. 뜻·품사 차이는 기존 예문을 덮어쓰는 근거가 아니다. 예문과 번역·난이도·배포 권리는 자동 승격하지 않았다. 기존 카드는 그대로 두고 신규 묶음은 계속 보류한다. 새 검색 항목에서 선택하는 카드에는 예문과 난이도가 없다.
+
 # 단어 자료와 재배포 조건 · 체크포인트 6
 
 [파일별 현황](audit/files6.csv) · [잔여 사유와 후속 ID](audit/release6.json) · [수정 가능한 데이터와 권리 고지](public/rights/index.html) · [고정 자료 URL과 해시](audit/references6.json)

@@ -1,3 +1,11 @@
+# 체크포인트 7
+
+현재 빌드는 5차 일영 사전, 6차 추가 자료 및 7차의 검증된 TSV에 의존한다. [판정 범위](../WORDS.md)와 release7.json을 함께 본다. main 병합·운영 배포 보류.
+
+1. 6차 검수표와 비교 원본이 있는 로컬 저장소에서 `python -B scripts/checkpoint7.py`를 실행한다. references7.json의 공개 사본이 없으면 고정 URL에서 내려받아 SHA256을 검증한다. 개인 검수표는 ../audit/lookup-7.csv, cards-7.csv, seven/evidence.csv에 저장한다. 원본과 개인 검수표는 공개 브랜치에 추가하지 않는다.
+2. [12월 전체 추출본](https://kaikki.org/kowiktionary/raw-wiktextract-data.jsonl.gz)을 확보한 경우 첫 인수로 gzip 경로를 지정한다. 이 단계는 별도 raw-stats.json, raw-evidence.jsonl, raw-status.csv를 생성한다. 한글 역번역은 별도 후보로만 남긴다. 추출일·파일 해시·개별 권리와 문맥이 확인되기 전에는 원자료 경로가 빌드 결과를 바꾸지 않는다. 이 경로는 12월 전체본에서 미실행이다.
+3. 다음 보류 지점은 status7.csv의 en-301, ja-001, 04e0d부터다. 원본 카드의 후속 검토는 release6.json의 next_card 및 context7.csv를 참조한다. 한글 뜻을 확인하지 못한 음 전용 한자도 별도 검토 대상이다.
+4. `npm run build`, `npm run lint`, `npm test`, `python -B tests/quarantine.py`, `python -B tests/rights7.py` 후 로컬 미리보기 4180에서 tests/words.py 및 tests/browser.py를 실행한다. tests/update.py는 별도 서버를 띄운다. URL 검사는 주소·도메인·표제어 일치 검사이며 4,657개 외부 페이지의 실시간 응답 검사가 아니다.
 # 체크포인트 6
 
 현재 판정은 release6.json, files6.csv 및 각 6차 CSV를 참조한다. 앞 단계 이력은 그대로 보존했다. 운영 배포는 보류한다.

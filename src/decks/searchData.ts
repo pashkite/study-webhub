@@ -18,7 +18,11 @@ async function rows(name: string) {
 
 export async function loadSearchData(english: boolean): Promise<Entry[]> {
   if (english) {
-    const [ipa, pairs] = await Promise.all([rows('ipa'), rows('kengdic')]);
+    const [extra, ipa, pairs] = await Promise.all([
+      rows('sense-en'),
+      rows('ipa'),
+      rows('kengdic'),
+    ]);
     const sounds = new Map(ipa.map(([term, reading]) => [term, reading]));
     const grouped = new Map<string, string[]>();
     for (const [term, meaning] of pairs) {
@@ -26,25 +30,43 @@ export async function loadSearchData(english: boolean): Promise<Entry[]> {
         throw new Error('Invalid English entry');
       grouped.set(term, [...(grouped.get(term) ?? []), meaning]);
     }
-    return [...grouped].map(([term, meanings]) => [
+    const original: Entry[] = [...grouped].map(([term, meanings]) => [
       term,
       sounds.get(term)!,
       meanings.join('\n'),
       '',
       '명사',
     ]);
+    for (const [kind, term, , pos, ko, id, url] of extra) {
+      original.push([term, '', ko, '', pos, { kind, id, url, pos }]);
+    }
+    return original;
   }
-  const meanings = new Map(
-    (await rows('hanja')).map(([term, meaning, sound]) => [
-      term,
-      meaning + ' · ' + sound,
-    ]),
+  const [base, ja, hanja, chunks] = await Promise.all([
+    rows('hanja'),
+    rows('sense-ja'),
+    rows('sense-kanji'),
+    Promise.all(
+      __JP_FILES__.map(async (url) => JSON.parse(await text(url)) as Entry[]),
+    ),
+  ]);
+  const updates = new Map(
+    [...ja, ...hanja].map((item) => [item.slice(0, 3).join('\t'), item]),
   );
-  const chunks = await Promise.all(
-    __JP_FILES__.map(async (url) => JSON.parse(await text(url)) as Entry[]),
+  const meanings = new Map(
+    base.map(([term, meaning, sound]) => [term, meaning + ' · ' + sound]),
   );
   return chunks.flat().map((row) => {
-    if (row[4].endsWith('획')) row[2] = meanings.get(row[0]) ?? '';
+    const isKanji = row[4].endsWith('획');
+    if (isKanji) row[2] = meanings.get(row[0]) ?? '';
+    const hit = updates.get(
+      [isKanji ? 'kanji' : 'ja', row[0], row[1]].join('\t'),
+    );
+    if (hit) {
+      const [kind, , , pos, ko, id, url] = hit;
+      row[2] = ko;
+      row[5] = { kind, id, url, pos };
+    }
     return row;
   });
 }

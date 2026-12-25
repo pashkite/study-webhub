@@ -4,6 +4,7 @@ export type Entry = [
   meaning: string,
   gloss: string,
   category: string,
+  source?: { id: string; url: string; pos: string; kind: string },
 ];
 
 export function normalize(text: string) {
@@ -15,7 +16,10 @@ export function normalize(text: string) {
 }
 
 export function indexWords(rows: Entry[]) {
-  return rows.map((row) => ({ row, keys: row.slice(0, 4).map(normalize) }));
+  return rows.map((row) => ({
+    row,
+    keys: [row[0], row[1], row[2], row[3]].map(normalize),
+  }));
 }
 
 export function lookup(index: ReturnType<typeof indexWords>, query: string) {

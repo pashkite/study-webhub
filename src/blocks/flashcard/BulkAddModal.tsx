@@ -52,6 +52,7 @@ function BulkAddForm({
   const latestDeckIdRef = useRef<string | null>(null);
   const [deckCards, setDeckCards] = useState<CardDraft[] | null>(null);
   const [deckError, setDeckError] = useState(false);
+  const [selectedWord, setSelectedWord] = useState<CardDraft | null>(null);
   const [pasted, setPasted] = useState('');
   const [perDay, setPerDay] = useState(10);
 
@@ -67,8 +68,14 @@ function BulkAddForm({
   const paste = useMemo(() => parsePastedCards(pasted), [pasted]);
   const source = useMemo(
     () =>
-      mode === 'deck' ? (deckCards ?? []) : mode === 'paste' ? paste.cards : [],
-    [mode, deckCards, paste],
+      mode === 'deck'
+        ? (deckCards ?? [])
+        : mode === 'paste'
+          ? paste.cards
+          : selectedWord
+            ? [selectedWord]
+            : [],
+    [mode, deckCards, paste, selectedWord],
   );
   const newCards = useMemo(
     () => removeDuplicates(source, existingFronts),
@@ -129,7 +136,20 @@ function BulkAddForm({
         </button>
       </div>
       {mode === 'search' ? (
-        <VerifiedSearch defaultEnglish={language === 'en'} />
+        selectedWord ? (
+          <button
+            type="button"
+            className="text-sm underline"
+            onClick={() => setSelectedWord(null)}
+          >
+            검색으로 돌아가기
+          </button>
+        ) : (
+          <VerifiedSearch
+            defaultEnglish={language === 'en'}
+            onSelect={setSelectedWord}
+          />
+        )
       ) : mode === 'deck' ? (
         <div className="max-h-64 space-y-2 overflow-y-auto p-0.5">
           {getDecksFor(language).map((deck) => {
@@ -222,7 +242,9 @@ function BulkAddForm({
                       </span>
                     )}
                   </span>
-                  <span className="text-right text-slate-600">{card.back}</span>
+                  <span className="min-w-0 break-all text-right text-slate-600">
+                    {card.back}
+                  </span>
                 </li>
               ))}
           </ul>
@@ -266,7 +288,7 @@ function BulkAddForm({
         >
           {mode === 'search' ? '닫기' : '취소'}
         </button>
-        {mode !== 'search' && (
+        {(mode !== 'search' || selectedWord) && (
           <button
             type="button"
             onClick={handleAdd}
