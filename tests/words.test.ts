@@ -1,10 +1,15 @@
 import { it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { DECKS, loadDeck } from '../src/decks';
+import { DECKS } from './legacyDecks';
+import { DECKS as published, loadDeck } from '../src/decks';
 import { getCardKey } from '../src/decks/parseCards';
 import { indexWords, lookup, type Entry } from '../src/decks/dictionary';
 
-it('loads all decks without repeated fronts or placeholder examples', async () => {
+it('keeps unlicensed decks out of the published catalog', () => {
+  expect(published).toEqual([]);
+});
+
+it('loads archived decks without repeated fronts or placeholder examples', async () => {
   const seen = new Set<string>();
   for (const deck of DECKS) {
     const rows = await loadDeck(deck);

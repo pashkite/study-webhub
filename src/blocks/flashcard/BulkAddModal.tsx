@@ -2,7 +2,7 @@ import { VerifiedSearch } from './VerifiedSearch';
 import { Check, Loader2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ModalDialog } from '../../components/ui/ModalDialog';
-import { getDecksFor, loadDeck, type DeckInfo } from '../../decks';
+import { DECKS, getDecksFor, loadDeck, type DeckInfo } from '../../decks';
 import {
   getCardKey,
   parsePastedCards,
@@ -32,7 +32,7 @@ export function BulkAddModal({
       open={open}
       onClose={onClose}
       title="여러 장 추가"
-      description="준비된 단어 자료를 담거나, 가지고 있는 단어 목록을 붙여 넣으세요."
+      description="단어를 검색하거나 가지고 있는 단어 목록을 붙여 넣으세요."
       maxWidthClass="max-w-lg"
     >
       {/* ModalDialog는 열려 있을 때만 내용을 그리므로 열 때마다 처음부터 시작합니다. */}
@@ -47,7 +47,9 @@ function BulkAddForm({
   blockId,
 }: Omit<BulkAddModalProps, 'open'>) {
   const { data, addFlashcards } = useApp();
-  const [mode, setMode] = useState<'deck' | 'paste' | 'search'>('deck');
+  const [mode, setMode] = useState<'deck' | 'paste' | 'search'>(
+    DECKS.length ? 'deck' : 'paste',
+  );
   const [selectedDeck, setSelectedDeck] = useState<DeckInfo | null>(null);
   const latestDeckIdRef = useRef<string | null>(null);
   const [deckCards, setDeckCards] = useState<CardDraft[] | null>(null);
@@ -113,13 +115,15 @@ function BulkAddForm({
   return (
     <div className="space-y-4">
       <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setMode('deck')}
-          className={tabClass(mode === 'deck')}
-        >
-          준비된 자료
-        </button>
+        {DECKS.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMode('deck')}
+            className={tabClass(mode === 'deck')}
+          >
+            준비된 자료
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setMode('paste')}

@@ -104,7 +104,7 @@ function serviceWorker(): Plugin {
     },
     moduleParsed(info) {
       if (
-        /(?:^|[/\\])(?:words|audit|private|decks[/\\]library)[/\\]/.test(
+        /(?:^|[/\\])(?:words|audit|private|decks[/\\](?:library|data))[/\\]/.test(
           info.id,
         )
       ) {

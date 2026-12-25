@@ -39,8 +39,8 @@ it('round trips v1 and rejects impossible dates and duplicate ids', async () => 
             exportedAt: new Date().toISOString(),
           }),
         ],
-        'a'
-      )
+        'a',
+      ),
     );
   expect((await parse()).data).toEqual(data);
   data.economy.dailyActivity['2025-02-29'] = 1;
@@ -62,8 +62,8 @@ it('rejects invalid answers, references and damaged exam state', async () => {
             exportedAt: new Date().toISOString(),
           }),
         ],
-        'a'
-      )
+        'a',
+      ),
     );
   const q = {
     id: 'q',
@@ -104,4 +104,30 @@ it('isolates three recent snapshots per owner', () => {
   }
   expect(repo.history('b')).toEqual([]);
   expect(repo.history('a').map((h) => h.data.economy.coins)).toEqual([4, 3, 2]);
+});
+
+it('preserves imported card IDs, edits and scheduling when the catalog is unavailable', () => {
+  const key = stateKey('fixture');
+  const card = {
+    id: 'original-id',
+    subjectId: 'english',
+    blockId: 'vocab',
+    front: 'fixture',
+    back: '사용자 수정',
+    example: '내 예문',
+    intervalDays: 21,
+    nextReviewDate: '2027-01-03',
+    reviewCount: 9,
+    createdAt: '2026-01-01T00:00:00Z',
+  };
+  const raw = JSON.stringify({ ...createSeedData(), flashcards: [card] });
+  map.set(key, raw);
+  const repo = new LocalStorageRepository(storage);
+  const loaded = repo.load('fixture')!;
+  expect(map.get(key)).toBe(raw);
+  repo.save(loaded);
+  expect(
+    new LocalStorageRepository(storage).load('fixture')?.data.flashcards,
+  ).toEqual([card]);
+  expect(createSeedData().flashcards).toEqual([]);
 });

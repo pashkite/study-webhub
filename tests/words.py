@@ -22,6 +22,8 @@ with sync_playwright() as pw:
             context.set_offline(True)
             page.reload()
         click("여러 장 추가")
+        assert not page.get_by_text("준비된 자료", exact=True).count()
+        page.get_by_text("붙여 넣기", exact=True).first.wait_for()
         start = perf_counter()
         click("단어 검색")
         search = page.get_by_label("영어 검색", exact=True)
