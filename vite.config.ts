@@ -1,15 +1,40 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
 /** 오프라인에서도 열리도록 앱 파일 목록을 담은 서비스 워커(/sw.js)를 만듭니다. */
 function serviceWorker(): Plugin {
-  const publicFiles = ['/manifest.webmanifest', '/favicon.svg', '/icon-192.png'];
+  const publicFiles = [
+    '/manifest.webmanifest',
+    '/favicon.svg',
+    '/icon-192.png',
+  ];
   return {
     name: 'study-webhub:service-worker',
     apply: 'build',
+    buildStart() {
+      if (
+        existsSync('src/decks/library') ||
+        readdirSync('public', { recursive: true }).some((file) =>
+          /(?:^|[/\\])(?:lookup-|en_|ja_|library[/\\])|\.(?:json|csv|txt|zip|gz)$/i.test(
+            String(file),
+          ),
+        )
+      ) {
+        this.error('Unreviewed vocabulary is not allowed in this build.');
+      }
+    },
+    moduleParsed(info) {
+      if (
+        /(?:^|[/\\])(?:words|audit|private|decks[/\\]library)[/\\]/.test(
+          info.id,
+        )
+      ) {
+        this.error('Quarantined input: ' + info.id);
+      }
+    },
     generateBundle: {
       order: 'post',
       handler(_options, bundle) {
@@ -32,7 +57,7 @@ function serviceWorker(): Plugin {
           fileName: 'sw.js',
           source: template
             .replaceAll('__VERSION__', (match, offset: number) =>
-              template.slice(0, offset).endsWith('app-') ? version : match
+              template.slice(0, offset).endsWith('app-') ? version : match,
             )
             .replace('= __PRECACHE__', `= ${JSON.stringify(precache)}`),
         });

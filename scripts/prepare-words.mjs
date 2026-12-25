@@ -1,26 +1,28 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
+const meanings = JSON.parse(readFileSync('audit/meaning-fixes.json', 'utf8'));
 const input = process.argv[2];
 if (!input) throw Error('원본 JSON 폴더를 지정하세요.');
-const directory = 'src/decks/library';
+const directory = '../audit/private/library';
 const read = (name) =>
   JSON.parse(readFileSync(join(input, name + '.json'), 'utf8'));
 const save = (name, rows) =>
   writeFileSync(
     join(directory, name + '.json'),
-    '[\n' + rows.map((row) => JSON.stringify(row)).join(',\n') + '\n]\n'
+    '[\n' + rows.map((row) => JSON.stringify(row)).join(',\n') + '\n]\n',
   );
 const key = (s) => s.trim().normalize('NFKC').toLowerCase();
 const existing = new Set();
 for (const file of readdirSync('src/decks/data').filter((f) =>
-  f.endsWith('.txt')
+  f.endsWith('.txt'),
 )) {
   for (const line of readFileSync('src/decks/data/' + file, 'utf8').split('\n'))
     existing.add(file.slice(0, 2) + key(line.split('|')[0]));
 }
 const corrections = {
   en: {
+    accompany: '동행하다 / 동반하다 / 함께 제공되다 (be accompanied by)',
     constructor: '건설자, 생성자',
     null: '무효의, 값이 없는',
     abandon: '버리다, 포기하다',
@@ -43,6 +45,12 @@ const corrections = {
     いじる: '만지작거리다, 조작하다',
   },
 };
+const fixes = JSON.parse(
+  readFileSync(
+    new URL('../../audit/private/word-fixes.json', import.meta.url),
+    'utf8',
+  ),
+);
 const manifest = [];
 for (const lang of ['en', 'ja']) {
   const categories =
@@ -72,6 +80,15 @@ for (const lang of ['en', 'ja']) {
     for (const x of read(id)) {
       const term = x.term.trim(),
         k = key(term);
+      if (lang === 'ja' && Object.hasOwn(fixes.ja, term)) {
+        const [sound, meaning, gloss] = fixes.ja[term];
+        x.reading = sound;
+        x.meaningKo = meaning;
+        if (gloss) x.meaningEn = gloss;
+      }
+      if (Object.hasOwn(meanings, x.id)) x.meaningKo = meanings[x.id];
+      if (lang === 'en' && Object.hasOwn(fixes.en, k))
+        x.meaningKo = fixes.en[k];
       const meaning = Object.hasOwn(corrections[lang], k)
         ? corrections[lang][k]
         : x.meaningKo?.trim() || '';
@@ -124,10 +141,12 @@ for (const lang of ['en', 'ja']) {
 }
 const kanji = read('ja_kanji_dict').map((x) => [
   x.char,
-  [...x.onyomi, ...x.kunyomi].join(' · '),
-  (x.koreanReading || '').replace('네째', '넷째'),
+  fixes.kanji[x.char]?.[0] ?? [...x.onyomi, ...x.kunyomi].join(' · '),
+  x.koreanReading?.includes('미확인')
+    ? ''
+    : (x.koreanReading || '').replace('네째', '넷째'),
   '',
-  x.strokeCount + '획',
+  (fixes.kanji[x.char]?.[1] ?? x.strokeCount) + '획',
 ]);
 save('lookup-kanji', kanji);
 save('manifest', manifest);

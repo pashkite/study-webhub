@@ -1,13 +1,3 @@
-import en from './library/lookup-en.json?url';
-import ja from './library/lookup-ja.json?url';
-import kanji from './library/lookup-kanji.json?url';
-
-export const dictionaries = {
-  en: { name: '영어', url: en },
-  ja: { name: '일본어', url: ja },
-  kanji: { name: '한자', url: kanji },
-};
-export type Dictionary = keyof typeof dictionaries;
 export type Entry = [
   term: string,
   reading: string,

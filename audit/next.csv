@@ -1,0 +1,26 @@
+﻿구분,파일,다음ID,뜻 미검수
+lookup,en_basic.json,en-305,596
+lookup,en_dictionary_ext.json,en-dict-00001,18000
+lookup,en_gongmuwon.json,en-580,1046
+lookup,en_idioms.json,en-730,272
+lookup,en_practical.json,en-005,296
+lookup,en_toeic.json,en-430,1046
+lookup,ja_dictionary_ext.json,ja-dict-00001,16814
+lookup,ja_kanji_dict.json,04e00,2694
+lookup,ja_n1.json,ja-705,2221
+lookup,ja_n2.json,ja-605,1298
+lookup,ja_n3.json,ja-505,1783
+lookup,ja_n4.json,ja-405,516
+lookup,ja_n5.json,ja-330,520
+lookup,ja_practical.json,ja-005,296
+cards,en_basic.json,en-305,90
+cards,en_gongmuwon.json,en-580,146
+cards,en_idioms.json,en-730,261
+cards,en_practical.json,en-005,276
+cards,en_toeic.json,en-430,123
+cards,ja_n1.json,ja-706,81
+cards,ja_n2.json,ja-605,82
+cards,ja_n3.json,ja-506,73
+cards,ja_n4.json,ja-410,78
+cards,ja_n5.json,ja-330,60
+cards,ja_practical.json,ja-005,271

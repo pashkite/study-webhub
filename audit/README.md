@@ -1,0 +1,32 @@
+# 단어 검수 체크포인트 4
+
+운영 배포 보류. HOLD는 검수 상태 표시이며 배포 시스템에 걸린 잠금은 아니다.
+원본 14개 파일은 ../words에 있고, 원문을 포함한 검수표는 ../audit/review.csv에 보관한다. 공개 저장소에 검수표를 올리지 않는다.
+
+## 판정 범위
+
+- 철자는 정규화한 표제어 등재 여부, 영어 발음은 강세와 장단을 제외한 CMU 음소 비교, 읽기는 JMdict 및 KANJIDIC2 대조다. 일치는 문맥별 정확성을 보증하지 않는다. 미등재 자체도 오류 판정은 아니다.
+- 중복은 언어·자료 종류별 NFKC, 소문자화, 공백 정리 후 비교했다. 기존 카드와 겹치는 건은 점검사유에 별도 표시했다. 동의어나 표기 변형은 남을 수 있다.
+- 난이도는 비공식 CEFR 및 JLPT 참고 목록과 비교했다. 뜻·예문·번역의 문맥 검토는 reviews.json에 기록한 행에 한한다. 한자 단독 자료의 예문·번역은 해당없음으로 처리했다. 자료 누락은 미검수다.
+- 영어 확장 자료의 KEngDic, ipa-dict, AWL 등은 구성 요소별 출처와 이용 조건 확인이 필요하다. 일본어 JMdict에는 CC BY-SA 4.0 표시가 있고 한자 보완에 사용한 KANJIDIC2 사본에는 3.0 표시가 있다. EDRDG-LICENSE.md 참조. 이 정보만으로 한국어 풀이, 원래 한자 자료, 예문, 번역까지 허가됐다고 볼 수 없어 모든 행의 재배포 라이선스를 미검수로 남겼다.
+
+## 이어서 검수하기
+
+next.csv는 파일별로 뜻을 아직 검토하지 않은 첫 ID와 남은 수를 담는다. 리뷰 표의 점검사유와 함께 확인한다. ja-402 번역 수정안은 reviews.json에 있다. 검토한 필드만 언어와 ID 및 checkpoint.csv의 행 해시에 연결하여 reviews.json에 기록한다. 해시가 바뀌면 기존 판정을 재사용하지 않는다. progress.json에는 원본 파일과 압축 체크포인트의 SHA256이 있다.
+
+저장소 루트에서 재계산한다. next.csv는 scripts/register.py에서 다시 만든다.
+
+```sh
+python -m pip install --target /tmp/lex jamdict-data==1.5 cmudict==1.1.3
+npm install --ignore-scripts --prefix ../audit @polyglot-bundles/ja-jlpt-syllabi@0.1.5 @polyglot-bundles/ko-word-lists@0.6.1 jlpt@1.0.4 cefr-analyzer@0.1.1
+node scripts/prepare-words.mjs ../words
+PYTHONPATH=/tmp/lex python scripts/audit-words.py ../words ../audit
+python scripts/checkpoint.py ../words ../audit
+python scripts/register.py
+```
+
+필수 로컬 입력은 ../words, ../audit/private/word-fixes.json(567a06e의 scripts/word-fixes.json, SHA256 a9bdd7cde3f4ac875cb8fadaf9df53a6d9a0ec408e272c3f6262fd73eaccb7cc), ../audit/private/library 빈 디렉터리 또는 기존 격리본, ../audit/private/j.zip(WORDS.md 비교본)이다. 공개 체크아웃만으로는 원본 검수를 재현할 수 없다. 로컬 브랜치 local/checkpoint-567a06e에 이전 수정본을 보존했다. 원본은 수정하지 않는다. 원본행SHA256은 원본과 변환 필드를 함께 해시한다.
+
+이번 묶음은 ja-305~329와 ja-3100~3199다. 뜻 수정 69건은 ID별 meaning-fixes.json으로 적용한다. ja-3156은 읽기와 뜻을 재확인해야 한다. 영어 대역은 한국어 번역으로 인정하지 않았다. 예문 판정은 본문 기준이며 별도 exampleReading 검토를 뜻하지 않는다. lookup.csv와 cards.csv는 ../audit에 생성한다. next.csv는 뜻 기준이므로 예문·번역·권리 등은 각 열을 별도로 필터링한다.
+
+검증은 npm run build, python tests/quarantine.py, npm run lint, npm test 순으로 실행한다. 로컬 preview 4180에서 python tests/words.py 및 python tests/browser.py를 실행하고 python tests/update.py로 캐시 갱신을 확인한다. 격리본이 없으면 해당 데이터를 요구하는 단위 테스트는 건너뛴다.

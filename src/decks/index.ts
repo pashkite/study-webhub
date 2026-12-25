@@ -1,7 +1,3 @@
-import manifest from './library/manifest.json';
-const libraries = import.meta.glob<{ default: string }>('./library/*.txt', {
-  query: '?raw',
-});
 import type { LanguageHint } from '../subjects/registry';
 import { parseDeckFile, type CardDraft } from './parseCards';
 
@@ -81,12 +77,6 @@ export const DECKS: DeckInfo[] = [
     cardCount: 50,
     load: () => import('./data/en-toeic.txt?raw'),
   },
-  ...manifest.map((item): DeckInfo => ({
-    ...item,
-    language: item.language === 'ja' ? 'ja' : 'en',
-    description: '확장 단어장 · 예문과 한국어 해석 포함',
-    load: libraries['./library/' + item.id + '.txt'],
-  })),
 ];
 
 export function getDecksFor(language: LanguageHint | undefined): DeckInfo[] {

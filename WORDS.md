@@ -1,42 +1,29 @@
-# 단어 자료 처리 기록
+# 단어 자료 재배포 등록부
 
-제공받은 Gemini 수집 자료에서 영어 5종, 일본어 6종, 확장 사전 2종과 한자 1종을 사용했습니다. 통합본 2종은 중복 집계하지 않았습니다. 원본 공유 주소, 파일 ID와 원본 JSON은 저장소에 포함하지 않습니다.
+[파일별 원본 해시, 필드, 출처 표시와 수량](audit/licenses.csv) · [검수 현황](audit/groups.json) · [재현 방법](audit/README.md)
 
-| 자료 | 원본 행 | 신규 일괄 학습 카드 |
-|---|---:|---:|
-| 영어 기초 | 600 | 92 |
-| 영어 실전 회화 | 300 | 280 |
-| 토익 | 1,050 | 127 |
-| 공무원 | 1,050 | 150 |
-| 숙어 | 276 | 265 |
-| 일본어 실전 회화 | 300 | 275 |
-| N5 | 565 | 75 |
-| N4 | 546 | 78 |
-| N3 | 1,844 | 73 |
-| N2 | 1,302 | 84 |
-| N1 | 2,225 | 83 |
-| 영어 확장 | 18,000 | 검색 전용 |
-| 일본어 확장 | 16,814 | 검색 전용 |
-| 한자 | 2,694 | 검색 전용 |
+검색 47,566행 중 1,582행을 카드로도 변환했다. 두 수량을 더하지 않는다. 전부 재배포 미검수다. 원본과 카드, 변환된 사전은 저장소 밖에 격리했다. 기존 카드 400장과 사용자 저장 자료에는 변경이 없다. 이전 공개 커밋의 사본은 이번 삭제로 회수되지 않는다.
 
-검색 항목은 영어 21,276개, 일본어 23,596개, 한자 2,694개입니다. 학습 카드도 이 수에 포함됩니다. 일본어의 별도 읽기와 한자 자료는 별개 항목으로 셉니다.
+## JM
 
-## 선별 기준과 한계
+© Electronic Dictionary Research and Development Group (EDRDG), JMdict. Jim Breen이 시작한 프로젝트. [원본](https://www.edrdg.org/jmdict/j_jmdict.html) · [EDRDG 조건](https://www.edrdg.org/edrdg/licence.html) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) · [변환 배포본](https://github.com/scriptin/jmdict-simplified/releases/tag/3.6.2%2B20261221203755).
 
-- 표본에서 확인한 초기 예문 묶음(영어와 일본어 각각 번호 800 이하) 및 영어 숙어에서 읽기, 뜻, 예문, 한국어 번역이 있는 항목을 선별했습니다. 대소문자, 앞뒤 공백, 유니코드 호환 문자를 정규화하고 같은 언어의 기존 단어장 및 신규 묶음과 중복되는 표제어를 제외했습니다.
-- 대량 자동 생성된 예문, 한국어 번역 대신 영어 대역이 입력된 5,632건, 일본어 예문 읽기 필드 등은 카드에 사용하지 않았습니다. 사전에서는 예문을 제외하고 일부 잘못된 풀이를 수정했습니다. 예를 들어 abandon은 ‘버리다, 포기하다’, 足; 脚은 ‘발, 다리’로 정리했습니다.
-- 전수 검사는 필드 형식과 중복 등에 한정됩니다. 예문과 번역, 난이도는 표본 검수이며 시험 기관의 공식 목록이 아닙니다. 일본어 사전의 5,217건은 한국어 풀이가 없어 영어 풀이를 제공합니다. 영어 101건과 한자 549건은 발음 또는 일본어 읽기가 비어 있습니다.
-- 전체 사전을 사용자 학습 기록에 자동 삽입하지 않습니다. 기존 기록의 내용과 복습 일정은 그대로 유지합니다.
+제공 파일은 JMdict common 3.6.2 CC BY-SA 4.0을 표시한다. 비교본 jmdict-eng-common-3.6.2+20261221203755.json.zip의 dictDate는 2026-12-21이고 GitHub 자산 SHA256은 scripts/register.py에서 검증한다. 실제 수집 날짜는 미확인이다. [변환 프로젝트](https://github.com/scriptin/jmdict-simplified#license)는 JMdict 권리를 EDRDG에 귀속하고 동일조건을 명시한다. 태그의 LICENSE.txt는 BY-SA 4.0이지만 JMdict에는 별도 EDRDG 조건을 참조한다. 공식 조건 페이지 직접 조회가 403으로 차단되어 최신 문구와 갱신 주기 확인은 미완료다.
 
-## 출처 및 재생성
+jmdictId, term, reading과 해당 표기·읽기에 적용되는 meaningEn 단일 풀이를 원본 기준으로 대조했다. 복합 풀이와 불일치는 미확인으로 유지한다. meaningKo, 난이도 및 다른 가공 필드는 이 대조로 권리가 확인되지 않는다.
 
-제공된 메타데이터에 기재된 영어 자료는 KEngDic, [ipa-dict](https://github.com/open-dict-data/ipa-dict), AWL과 Google 10k 등입니다. 일본어 확장 사전은 [EDRDG의 JMdict](https://www.edrdg.org/jmdict/j_jmdict.html) common 3.6.2로 표시돼 있습니다. JMdict에서 파생한 자료는 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)으로 제공하며 검색용 필드 선별, 형식 변환, 일부 뜻 수정을 거쳤습니다. [EDRDG 이용 조건](https://www.edrdg.org/edrdg/licence.html)을 참고하세요. KanjiVG 그림과 Tatoeba 예문은 가져오지 않았습니다. 원본에 출처가 완전하게 기록되지 않은 항목이 있어 서비스 배포 전 영어·한자 등 자료의 재배포 조건을 추가 확인해야 합니다.
+재배포 시 사전과 내려받기 자료에 위 권리자·출처·라이선스 링크와 원본 고지, 변경 내역(필드 선별, 형식 변환, 읽기와 풀이 수정)을 함께 제공한다. 파생 사전에도 CC BY-SA 4.0을 적용하고 추가 제한을 두지 않는다. 매 출시 전 최신 배포본과 EDRDG 갱신 조건을 다시 확인하고 날짜·해시·변경분과 재검수 판정을 기록한다. 변경 시 기존 승인은 승계하지 않는다. 이는 프로젝트 검수 절차이며 CC 자체의 갱신 기한으로 해석하지 않는다. 현재 앱에는 신규 사전이 없다.
 
-동일한 원본이 있다면 저장소 루트에서 다음을 실행합니다. 입력 폴더에는 분류별 JSON 14개가 있어야 합니다. 다른 버전의 파일은 번호 체계와 예문 품질을 먼저 확인하세요.
+## EN
 
-```sh
-node scripts/prepare-words.mjs /path/to/words
-npm test
-npm run build
-npm run lint
-```
+- 표제어와 한국어 뜻의 후보인 [KEngDic](https://github.com/garfieldnate/kengdic#license)은 MPL 2.0 또는 LGPL 2.0 이상을 명시한다. 실제 판본·기여자 고지·변환 과정 및 원본 제공 조건 미확인.
+- 발음 후보 [ipa-dict](https://github.com/open-dict-data/ipa-dict#license)는 기본 MIT이나 제3자 권리를 유보한다. 미국 영어의 cmudict-ipa 등 계보, 실제 방언·판본·저작권 고지는 미확인.
+- AWL 표시는 902행이다. 목록 원본과 허가 미확인. Google 10k의 개별 행 귀속도 확인하지 못했다.
+
+## K
+
+원 한자의 글자·훈음·음독·훈독·획수·등급 출처와 판본은 미확인. KanjiVG 링크는 데이터 허가 근거가 아니며 SVG는 포함하지 않는다. 보완용 jamdict-data 1.5의 KANJIDIC2에는 [EDRDG 구 고지](audit/EDRDG-LICENSE.md)가 있다. 이 사본의 BY-SA 3.0 표시를 최신판 4.0으로 대체하지 않는다. 사본의 실제 사전 날짜와 한국어 훈음 권리는 미확인이다.
+
+## U
+
+나머지 영어 및 일본어 카드 원본은 파일별로 저자·버전·재배포 허가가 확인되지 않았다. exampleSource의 Tatoeba/Tanaka via JMdict 표시는 문장별 ID, 기여자, 라이선스 버전이나 한국어 번역 권리를 증명하지 않는다. 시험 등급도 출처 증명이 아니다.

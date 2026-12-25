@@ -1,5 +1,5 @@
 import { it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { DECKS, loadDeck } from '../src/decks';
 import { getCardKey } from '../src/decks/parseCards';
 import { indexWords, lookup, type Entry } from '../src/decks/dictionary';
@@ -18,20 +18,20 @@ it('loads all decks without repeated fronts or placeholder examples', async () =
         expect(row.back).toMatch(/[가-힣]/);
         expect(row.example).toMatch(/[가-힣]/);
         expect(row.example).not.toMatch(
-          /영문 대역|핵심어|표현을 사용합니다|단어를 자주/
+          /영문 대역|핵심어|표현을 사용합니다|단어를 자주/,
         );
       }
     }
   }
-  expect(seen.size).toBe(1982);
+  expect(seen.size).toBe(400);
 });
-it.each([
+it.skipIf(!existsSync('../audit/private/library')).each([
   ['en', 21276, 'ABANDON', 'abandon'],
   ['ja', 23596, 'ヒリツ', '比率'],
   ['kanji', 2694, '一', '一'],
 ] as const)('searches %s with exact matches first', (lang, n, query, term) => {
   const rows: Entry[] = JSON.parse(
-    readFileSync('src/decks/library/lookup-' + lang + '.json', 'utf8')
+    readFileSync('../audit/private/library/lookup-' + lang + '.json', 'utf8'),
   );
   expect(rows).toHaveLength(n);
   expect(
@@ -40,8 +40,8 @@ it.each([
         row.length === 5 &&
         row.every((x) => typeof x === 'string') &&
         row[0] &&
-        (row[2] || row[3])
-    )
+        (row[2] || row[3] || (lang === 'kanji' && row[1])),
+    ),
   ).toBe(true);
   const index = indexWords(rows);
   const results = lookup(index, query);
@@ -49,6 +49,43 @@ it.each([
   if (lang === 'en') expect(results[0][2]).toBe('버리다, 포기하다');
   if (lang === 'ja')
     expect(lookup(index, '발, 다리').some((row) => row[0] === '足; 脚')).toBe(
-      true
+      true,
     );
+});
+it.skipIf(!existsSync('../audit/private/library'))(
+  'keeps corrected readings and does not present placeholders as definitions',
+  () => {
+    const words = (lang: string): Entry[] =>
+      JSON.parse(
+        readFileSync(
+          '../audit/private/library/lookup-' + lang + '.json',
+          'utf8',
+        ),
+      );
+    const kanji = words('kanji');
+    expect(
+      kanji.every(
+        ([, r, m, , label]) =>
+          r && !m.includes('미확인') && /^[1-9]\d*획$/.test(label),
+      ),
+    ).toBe(true);
+    const ja = words('ja');
+    expect(ja.find((x) => x[0] === '食事')?.slice(1, 3)).toEqual([
+      'しょくじ',
+      '식사',
+    ]);
+    expect(ja.find((x) => x[0] === '散歩')?.slice(1, 3)).toEqual([
+      'さんぽ',
+      '산책',
+    ]);
+    expect(words('en').find((x) => x[0] === 'the')?.[2]).toContain('정관사');
+  },
+);
+
+it('normalizes kana and prioritizes an exact term over a prefix', () => {
+  const index = indexWords([
+    ['あいう', '', '', '', ''],
+    ['あい', '', '', '', ''],
+  ]);
+  expect(lookup(index, 'アイ')[0][0]).toBe('あい');
 });
