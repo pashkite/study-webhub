@@ -17,7 +17,9 @@ async function rows(name: string) {
 }
 
 export async function loadSearchData(english: boolean): Promise<Entry[]> {
-  const december = await rows('nikl-dec');
+  const december = (
+    await Promise.all([rows('nikl-dec'), rows('nikl10')])
+  ).flat();
   if (english) {
     const [extra, ipa, pairs] = await Promise.all([
       rows('sense-en'),
@@ -47,17 +49,21 @@ export async function loadSearchData(english: boolean): Promise<Entry[]> {
     }
     return original;
   }
-  const [base, ja, hanja, nikl, chunks] = await Promise.all([
+  const [base, ja, hanja, nikl, hun, chunks] = await Promise.all([
     rows('hanja'),
     rows('sense-ja'),
     rows('sense-kanji'),
     rows('nikl-ja'),
+    rows('hun10'),
     Promise.all(
       __JP_FILES__.map(async (url) => JSON.parse(await text(url)) as Entry[]),
     ),
   ]);
   for (const [lang, ...fields] of december)
     if (lang === 'ja') nikl.push(fields);
+  const selectedHun = new Map(
+    hun.map(([term, meaning, sound]) => [term, { meaning, sound }]),
+  );
   const niklIndex = new Map(
     nikl.map((item) => [item.slice(0, 2).join('\t'), item]),
   );
@@ -76,6 +82,8 @@ export async function loadSearchData(english: boolean): Promise<Entry[]> {
     if (hit) {
       const [kind, , , pos, ko, id, url] = hit;
       row[2] = ko;
+      const extra = isKanji ? selectedHun.get(row[0]) : undefined;
+      if (extra && extra.sound === ko) row[2] = extra.meaning + ' · ' + ko;
       row[5] = { kind, id, url, pos };
     }
     const korean = niklIndex.get(row.slice(0, 2).join('\t'));

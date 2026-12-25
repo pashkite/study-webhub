@@ -34,6 +34,9 @@ with sync_playwright() as pw:
             offline,
             round((perf_counter() - start) * 1000),
         )
+        search.fill("insurance")
+        page.get_by_text("보험", exact=True).first.wait_for()
+        page.get_by_role("link", name="원문 · 59682:1").wait_for()
         search.fill("economist")
         page.get_by_text("경제학자", exact=True).first.wait_for()
         page.get_by_role("link", name="원문 · 30616:1").wait_for()
@@ -71,6 +74,11 @@ with sync_playwright() as pw:
         assert page.evaluate(
             "async()=> (await (await fetch('/rights/wiktionary-upstream.md')).text()).includes('2026-12-19')"
         )
+        search.fill("洗濯機")
+        page.get_by_text("세탁기", exact=True).first.wait_for()
+        page.get_by_role("link", name="원문 · 77632:1").wait_for()
+        search.fill("世")
+        page.get_by_text("세상 · 세", exact=True).first.wait_for()
         search.fill("鉛筆")
         page.get_by_text("연필", exact=True).first.wait_for()
         page.get_by_role("link", name="원문 · 67785:1").wait_for()
