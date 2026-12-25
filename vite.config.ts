@@ -15,6 +15,13 @@ function serviceWorker(): Plugin {
     name: 'study-webhub:service-worker',
     apply: 'build',
     buildStart() {
+      const approved = JSON.parse(readFileSync('audit/release.json', 'utf8'));
+      const digest = createHash('sha256')
+        .update(readFileSync('src/decks/verified.txt'))
+        .digest('hex');
+      if (digest !== approved.sha256)
+        this.error('Dictionary differs from reviewed snapshot');
+
       if (
         existsSync('src/decks/library') ||
         readdirSync('public', { recursive: true }).some((file) =>

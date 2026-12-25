@@ -1,3 +1,4 @@
+import { VerifiedSearch } from './VerifiedSearch';
 import { Check, Loader2 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ModalDialog } from '../../components/ui/ModalDialog';
@@ -46,7 +47,7 @@ function BulkAddForm({
   blockId,
 }: Omit<BulkAddModalProps, 'open'>) {
   const { data, addFlashcards } = useApp();
-  const [mode, setMode] = useState<'deck' | 'paste'>('deck');
+  const [mode, setMode] = useState<'deck' | 'paste' | 'search'>('deck');
   const [selectedDeck, setSelectedDeck] = useState<DeckInfo | null>(null);
   const latestDeckIdRef = useRef<string | null>(null);
   const [deckCards, setDeckCards] = useState<CardDraft[] | null>(null);
@@ -65,7 +66,8 @@ function BulkAddForm({
 
   const paste = useMemo(() => parsePastedCards(pasted), [pasted]);
   const source = useMemo(
-    () => (mode === 'deck' ? (deckCards ?? []) : paste.cards),
+    () =>
+      mode === 'deck' ? (deckCards ?? []) : mode === 'paste' ? paste.cards : [],
     [mode, deckCards, paste],
   );
   const newCards = useMemo(
@@ -118,8 +120,17 @@ function BulkAddForm({
         >
           붙여 넣기
         </button>
+        <button
+          type="button"
+          onClick={() => setMode('search')}
+          className={tabClass(mode === 'search')}
+        >
+          일영 사전
+        </button>
       </div>
-      {mode === 'deck' ? (
+      {mode === 'search' ? (
+        <VerifiedSearch />
+      ) : mode === 'deck' ? (
         <div className="max-h-64 space-y-2 overflow-y-auto p-0.5">
           {getDecksFor(language).map((deck) => {
             const selected = selectedDeck?.id === deck.id;
@@ -253,16 +264,18 @@ function BulkAddForm({
           onClick={onClose}
           className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50"
         >
-          취소
+          {mode === 'search' ? '닫기' : '취소'}
         </button>
-        <button
-          type="button"
-          onClick={handleAdd}
-          disabled={newCards.length === 0}
-          className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {newCards.length > 0 ? `${newCards.length}장 추가` : '추가'}
-        </button>
+        {mode !== 'search' && (
+          <button
+            type="button"
+            onClick={handleAdd}
+            disabled={newCards.length === 0}
+            className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {newCards.length > 0 ? `${newCards.length}장 추가` : '추가'}
+          </button>
+        )}
       </div>
     </div>
   );

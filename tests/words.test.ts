@@ -89,3 +89,25 @@ it('normalizes kana and prioritizes an exact term over a prefix', () => {
   ]);
   expect(lookup(index, 'アイ')[0][0]).toBe('あい');
 });
+
+it('ships only attributed Japanese/English projections, with applicable readings', () => {
+  const rows: Entry[] = JSON.parse(
+    readFileSync('src/decks/verified.txt', 'utf8'),
+  );
+  expect(rows).toHaveLength(25123);
+  expect(
+    rows.every(
+      ([term, reading, ko, gloss, id]) =>
+        term &&
+        reading &&
+        ko === '' &&
+        gloss &&
+        !gloss.includes('search-only') &&
+        /^\d+획?$/.test(id),
+    ),
+  ).toBe(true);
+  expect(rows.find(([t]) => t === '酎ハイ')?.[1]).toBe('ちゅうハイ');
+  expect(rows.find(([t]) => t === '一')?.[3]).toContain('one');
+  expect(rows.find(([t]) => t === '旅行')?.[3]).toContain('travel');
+  expect(rows.some(([t]) => t === '蝲' || t === '蠊')).toBe(false);
+});

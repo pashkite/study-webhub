@@ -1,3 +1,11 @@
+# 체크포인트 5 · 일영 검색 필드 복구
+
+현재 빌드 기준은 release.json 및 release-files.csv다. 아래 4차의 HOLD, groups.json, progress.json과 원본행의 미검수는 혼합 자료 전체에 대한 기록이다. 5차는 별도 upstream으로 재구성한 일영 필드에만 적용한다. 운영 배포는 보류한다.
+
+4차 원본과 검수표가 있는 로컬 환경에서 python scripts/fetch-reference.py 후 python scripts/restore.py를 실행한다. 두 ZIP은 GitHub release SHA256, 영어 자료는 고정 커밋의 Git blob과 SHA256을 확인한다. 새로 만든 ../audit/lookup-5.csv 및 cards-5.csv 마지막 열에서 격리본과 실제 빌드를 비교한다. release.json의 next는 검색 보류 사유별 시작점이며 next.csv는 뜻 검토 시작점이다. 체크아웃만으로 앱 빌드와 공개 검증 테스트가 가능하다.
+
+기존 수정은 be523b2와 로컬 격리본 비교 기준 영어 142, 일본어 359, 한자 550행이다. 567a06e의 982행과 4차 69행을 모두 유지했다. 이번 일영 복구는 별도의 필드 대조이므로 이 숫자에 더하지 않는다.
+
 # 단어 검수 체크포인트 4
 
 운영 배포 보류. HOLD는 검수 상태 표시이며 배포 시스템에 걸린 잠금은 아니다.
