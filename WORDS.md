@@ -1,3 +1,7 @@
+# [8차 검수 · 국립국어원 한국어기초사전 2026-09-19 공개 사본](audit/checkpoint8.md)
+
+한국어 뜻 13개를 별도 CC BY-SA 2.0 KR 자료로 추가했다. 아래 7차 기록은 당시 기준이다.
+
 # 단어 검수 7차 · 공개 사본 전수 대조
 
 [필드별 결과](audit/release7.json) · [47,566행 판정](audit/status7.csv) · [다운로드 URL과 SHA256](audit/references7.json) · [표시·라이선스](public/rights/index.html)

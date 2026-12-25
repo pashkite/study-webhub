@@ -68,6 +68,13 @@ with sync_playwright() as pw:
         assert page.evaluate(
             "async()=> (await (await fetch('/rights/wiktionary-upstream.md')).text()).includes('2026-12-19')"
         )
+        search.fill("図書館")
+        page.get_by_text("도서관", exact=True).first.wait_for()
+        assert (
+            page.get_by_role("link", name="원문 · 40295:1")
+            .get_attribute("href")
+            .endswith("ParaWordNo=40295")
+        )
         search.fill("丘")
         page.get_by_text("언덕 · 구", exact=True).first.wait_for()
         assert page.evaluate(

@@ -42,14 +42,18 @@ export async function loadSearchData(english: boolean): Promise<Entry[]> {
     }
     return original;
   }
-  const [base, ja, hanja, chunks] = await Promise.all([
+  const [base, ja, hanja, nikl, chunks] = await Promise.all([
     rows('hanja'),
     rows('sense-ja'),
     rows('sense-kanji'),
+    rows('nikl-ja'),
     Promise.all(
       __JP_FILES__.map(async (url) => JSON.parse(await text(url)) as Entry[]),
     ),
   ]);
+  const niklIndex = new Map(
+    nikl.map((item) => [item.slice(0, 2).join('\t'), item]),
+  );
   const updates = new Map(
     [...ja, ...hanja].map((item) => [item.slice(0, 3).join('\t'), item]),
   );
@@ -66,6 +70,11 @@ export async function loadSearchData(english: boolean): Promise<Entry[]> {
       const [kind, , , pos, ko, id, url] = hit;
       row[2] = ko;
       row[5] = { kind, id, url, pos };
+    }
+    const korean = niklIndex.get(row.slice(0, 2).join('\t'));
+    if (!row[2] && korean && korean[6] === row[4]) {
+      row[2] = korean[2];
+      row[5] = { kind: 'nikl', id: korean[3], url: korean[4], pos: '' };
     }
     return row;
   });

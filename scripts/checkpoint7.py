@@ -171,6 +171,15 @@ def enkey(s):
     return re.sub(r"^(an?|the|to) ", "", s.strip().lower())
 
 
+def explicit_hanja(e):
+    return (
+        e.get("lang") == "한자"
+        and e.get("lang_code") == "unknown"
+        and e.get("pos") == "unknown"
+        and bool(re.fullmatch(r"[㐀-䶿一-鿿]", e.get("word", "")))
+    )
+
+
 def raw_audit(p, candidates):
     """Optional full snapshot. Kept in separate evidence until version and rights are established."""
     byterm = defaultdict(list)
@@ -189,6 +198,29 @@ def raw_audit(p, candidates):
             w = e.get("word", "")
             stats[str(lang)] += len(e.get("senses", []))
             if not w or w != w.strip() or re.search("[#:/{}]", w):
+                continue
+            if explicit_hanja(e):
+                # Keep untyped Hanja as private candidates only. No meaning or reading approval.
+                for ident in byterm["kanji", w]:
+                    stats["explicit_hanja_candidates"] += 1
+                    for _, _, g, key in extract(
+                        {**e, "lang_code": "mul", "pos": "hanja"}
+                    ):
+                        print(
+                            json.dumps(
+                                [
+                                    ident,
+                                    "hanja-unreviewed",
+                                    "unknown",
+                                    key,
+                                    w,
+                                    g,
+                                    page(w),
+                                ],
+                                ensure_ascii=False,
+                            ),
+                            file=dest,
+                        )
                 continue
             for term, pos, g, key in extract(e):
                 kind = (

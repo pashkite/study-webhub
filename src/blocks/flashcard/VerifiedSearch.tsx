@@ -158,13 +158,15 @@ function Results({
                   {origin && (
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600">
                       <span>
-                        {origin.kind === 'kanji'
-                          ? ko.includes(' · ')
-                            ? '훈 · 음'
-                            : '한국 한자음'
-                          : origin.kind === 'ja'
-                            ? origin.pos + ' · 자동 대조'
-                            : '자동 대조'}
+                        {origin.kind === 'nikl'
+                          ? '국립국어원 · CC BY-SA 2.0 KR · 선별'
+                          : origin.kind === 'kanji'
+                            ? ko.includes(' · ')
+                              ? '훈 · 음'
+                              : '한국 한자음'
+                            : origin.kind === 'ja'
+                              ? origin.pos + ' · 자동 대조'
+                              : '자동 대조'}
                       </span>
                       <a
                         href={origin.url}
@@ -174,7 +176,7 @@ function Results({
                       >
                         원문 · {origin.id}
                       </a>
-                      {origin.kind !== 'kanji' && (
+                      {origin.kind !== 'kanji' && origin.kind !== 'nikl' && (
                         <button
                           type="button"
                           className="rounded-lg bg-slate-100 px-3 py-2 font-semibold text-slate-800"
