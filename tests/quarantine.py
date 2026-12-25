@@ -10,11 +10,22 @@ precache = json.loads(re.search(r"const PRECACHE = (\[.*?\]);", sw)[1])
 assert all((dist / path.lstrip("/")).is_file() for path in precache)
 assert not any("lookup-" in path for path in precache)
 assert not Path("src/decks/library").exists()
-dictionary = [path for path in precache if "/verified-" in path]
-assert len(dictionary) == 1
-chunk = (dist / dictionary[0].lstrip("/")).read_text()
-assert "CD player" in chunk and "travel; trip; journey" in chunk
-assert "다홍색, 레이크" not in chunk
+dictionary = [dist / path.lstrip("/") for path in precache if path.endswith(".dict")]
+assert len(dictionary) > 1 and max(p.stat().st_size for p in dictionary) <= 400000
+assert set(dictionary) == set((dist / "assets").glob("*.dict"))
+rows = [r for file in dictionary for r in json.loads(file.read_text())]
+approved = [
+    r
+    for name in ["verified", "supplement"]
+    for r in json.loads(Path(f"src/decks/{name}.txt").read_text())
+]
+assert len(rows) == 25444 and sorted(rows) == sorted(approved)
+assert all(not r[2] and "search-only" not in r[3] for r in rows)
+assert len({(r[0], r[1], r[4]) for r in rows}) == len(rows)
+for f in Path("public/rights").iterdir():
+    assert "/rights/" + f.name in precache
+    assert (dist / "rights" / f.name).read_bytes() == f.read_bytes()
+assert max(p.stat().st_size for p in (dist / "assets").glob("*.js")) < 500000
 for p in dist.rglob("*"):
     if not p.is_file():
         continue

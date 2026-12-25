@@ -1,0 +1,64 @@
+{
+  "english": {
+    "의미 미검수": 17038,
+    "선별 명사": 134,
+    "IPA 확인 필요": 634,
+    "한영 근거 없음": 3470
+  },
+  "first5502": {
+    "의미 미검수": 5477,
+    "선별 명사": 22,
+    "IPA 확인 필요": 3
+  },
+  "senses": 137,
+  "next_english": "en-1222",
+  "hanja": {
+    "뜻·독음 선별": 65,
+    "뜻 미검수": 2323,
+    "독음 대조 보류": 306
+  },
+  "next_hanja": "04e01",
+  "ja": {
+    "쌍·적용 뜻 미확인": 799,
+    "원본 재구성": 321,
+    "복수 ID": 45
+  },
+  "next_ja": "ja-002",
+  "next_card": {
+    "en_basic.json": "en-320",
+    "en_gongmuwon.json": "en-580",
+    "en_idioms.json": "en-730",
+    "en_practical.json": "en-005",
+    "en_toeic.json": "en-430",
+    "ja_n1.json": "ja-706",
+    "ja_n2.json": "ja-605",
+    "ja_n3.json": "ja-506",
+    "ja_n4.json": "ja-410",
+    "ja_n5.json": "ja-340",
+    "ja_practical.json": "ja-005"
+  },
+  "legacy_level_hits": 364,
+  "legacy_reviewed": 10,
+  "new_card_batch": 16,
+  "total_search": 25578,
+  "held_search": 21988,
+  "sha256": {
+    "public/rights/MPL-2.0.md": "66a3107d5ad6a058aab753eaac2047ccb2ed0e39465dd0fe5844da3e300d5172",
+    "public/rights/WordNet-LICENSE.md": "7731175a77952e259390b496fab905e57118b8d19ad3a8383c67eee724ff443f",
+    "public/rights/cmudict-LICENSE.md": "bd4ce8e44170a5f9f481310ca85c51de3c4f851a65e679b40e603b143bd3542a",
+    "public/rights/cmudict-README.md": "00c34e7564f1f6a68de02e12c123d801471da92bc3091f7d89b605f238bf8554",
+    "public/rights/cmudict-ipa-LICENSE.md": "a504bede5a50d1ac19c38984d9bb33371927f72e714946a963bf40bb2de21188",
+    "public/rights/cmudict-ipa-README.md": "bc447f87febaec760ffd2137de84c7492b836c038b7edab7ca384d8708585260",
+    "public/rights/hanja.tsv": "7a09262542143487cf96844bde028b1b15034554f593e3ee995d2a316c85f4b0",
+    "public/rights/index.html": "30f232ccb74a0b5c93a17d3a97a0d79537e83ee9b357b406311fc862d143174a",
+    "public/rights/ipa-dict-LICENSE.md": "2c6a7e4c71f834a8fc0114fa4f65ca85e80bc4b4dc7ed08746963a09a7b0d177",
+    "public/rights/ipa-dict-README.md": "7251a8159f6d1d1a981ae5e79e616e3c7181950c1b6023042a727056a47e87a0",
+    "public/rights/ipa.tsv": "7aaa25059bc1e9f5f86b9f7f166346c4bfb3779715cc1509f1d109e9a113189b",
+    "public/rights/kengdic-README.md": "7f2d425989ccb37179f2649154cf89b35ec5717d9d9a68866011ad5a2586e166",
+    "public/rights/kengdic.tsv": "5a953abde9bc6ba3a883d188a6b69bdce5eb64860e5a673fa3b2cbe44de2b45f",
+    "public/rights/syllabify-LICENSE.md": "0ecc8abc24abf789ae5e7d8b6efcb9bd7b77c3127b4bab99405f0117817ce643",
+    "public/rights/syllabify-README.md": "b580a3d24ddad590eaedf374e58bb9b0f16caaf75312779fb88530f78fc96311",
+    "public/rights/unicodetools-LICENSE.md": "fe5c62b543e287981db198f2acfa0ca732d12591a1024536dc8fd85dacd77104",
+    "src/decks/supplement.txt": "511e4a0c8a997c094041e257788e2b5f9a0e67f8e734cfcce60ce3b58f1ca202"
+  }
+}

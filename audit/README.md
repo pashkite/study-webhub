@@ -1,3 +1,12 @@
+# 체크포인트 6
+
+현재 판정은 release6.json, files6.csv 및 각 6차 CSV를 참조한다. 앞 단계 이력은 그대로 보존했다. 운영 배포는 보류한다.
+
+- 5차 로컬 입력, 원본 14개, 고정 비교본, 난이도 패키지와 ../audit/{cards,lookup}-5.csv를 준비한 저장소 루트에서 python scripts/checkpoint6.py로 재현한다. 비교본이 없으면 references6.json의 URL로 받아 SHA256을 검사한다. npm 패키지 등 5차 준비 방법은 아래에 있다.
+- 영어 뜻의 판단 근거는 nouns.tsv의 KEngDic ID와 WordNet 3.0 명사 오프셋이다. 다음 의미 검토는 en-1222, 일본어는 ja-002, 한자는 04e01부터다. 기존 en-basic.txt와 ja-n5.txt는 6행, 나머지는 1행부터다. 신규 카드는 release6.json의 next_card를 따른다. 등급, 의미, 예문, 번역과 재배포는 별도 상태다.
+- ../audit/lookup-6.csv와 cards-6.csv는 로컬 전용이다. 원본은 변경하지 않고 5차 열 뒤에 이번 결과를 붙인다. 신규 16개 검토는 입력 해시가 바뀌면 재검토한다. 기존 격리 수정본 1,051행은 검색용 파생 자료와 따로 보관한다.
+- 빌드와 테스트는 npm run build, npm run lint, npm test, python tests/quarantine.py를 실행한다. Vite preview 4180에서 python tests/words.py 및 python tests/browser.py, 별도 서버로 python tests/update.py를 실행한다. 사전 데이터는 400,000바이트 이하 해시 파일로 나눈다. PWA는 첫 설치 시 전체 사전과 권리 고지를 저장한다. 영어 탭에서는 일본어 파일을 파싱하지 않는다.
+
 # 체크포인트 5 · 일영 검색 필드 복구
 
 현재 빌드 기준은 release.json 및 release-files.csv다. 아래 4차의 HOLD, groups.json, progress.json과 원본행의 미검수는 혼합 자료 전체에 대한 기록이다. 5차는 별도 upstream으로 재구성한 일영 필드에만 적용한다. 운영 배포는 보류한다.

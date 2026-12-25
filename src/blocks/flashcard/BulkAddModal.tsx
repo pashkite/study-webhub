@@ -125,11 +125,11 @@ function BulkAddForm({
           onClick={() => setMode('search')}
           className={tabClass(mode === 'search')}
         >
-          일영 사전
+          단어 검색
         </button>
       </div>
       {mode === 'search' ? (
-        <VerifiedSearch />
+        <VerifiedSearch defaultEnglish={language === 'en'} />
       ) : mode === 'deck' ? (
         <div className="max-h-64 space-y-2 overflow-y-auto p-0.5">
           {getDecksFor(language).map((deck) => {

@@ -63,7 +63,9 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
   if (/^\/(auth|rest|storage|functions)\//.test(url.pathname)) return;
-  if (request.mode === 'navigate') {
+  if (url.pathname.startsWith('/rights/') && PRECACHE.includes(url.pathname)) {
+    event.respondWith(openAsset(request, false));
+  } else if (request.mode === 'navigate') {
     event.respondWith(openPage(request));
   } else if (url.pathname.startsWith('/assets/')) {
     if (url.pathname.startsWith('/assets/lookup-')) {

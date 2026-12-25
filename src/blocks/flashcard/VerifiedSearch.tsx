@@ -1,17 +1,65 @@
 import { useEffect, useMemo, useState } from 'react';
-import { indexWords, lookup, type Entry } from '../../decks/dictionary';
+import { indexWords, lookup } from '../../decks/dictionary';
+import { loadSearchData } from '../../decks/searchData';
 
-export function VerifiedSearch() {
+export function VerifiedSearch({
+  defaultEnglish,
+}: {
+  defaultEnglish: boolean;
+}) {
+  const [english, setEnglish] = useState(defaultEnglish);
+  return (
+    <section className="space-y-3 text-sm">
+      <div className="flex gap-2">
+        {['일본어·한자', '영어'].map((name, i) => (
+          <button
+            type="button"
+            key={name}
+            aria-pressed={english === Boolean(i)}
+            onClick={() => setEnglish(Boolean(i))}
+            className="rounded-full px-3 py-1 text-xs bg-slate-100 aria-pressed:bg-slate-800 aria-pressed:text-white"
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      <Results key={String(english)} english={english} />
+      <div className="text-xs leading-relaxed text-slate-600 [&_a]:underline">
+        {english ? (
+          <p>
+            Joe Speigle 및 기여자 · KEngDic (MPL 2.0) · WordNet 3.0 · ipa-dict /
+            CMUdict
+          </p>
+        ) : (
+          <p>
+            © James William BREEN 및 EDRDG · JMdict / KANJIDIC2 · 일영 필드 선별
+            및 형식 변경 ·{' '}
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              target="_blank"
+              rel="noreferrer"
+            >
+              CC BY-SA 4.0
+            </a>
+          </p>
+        )}
+        <a href="/rights/index.html" target="_blank" rel="noreferrer">
+          사전 출처 · 라이선스 · 수정 가능한 원본
+        </a>
+      </div>
+    </section>
+  );
+}
+function Results({ english }: { english: boolean }) {
   const [query, setQuery] = useState('');
   const [index, setIndex] = useState<ReturnType<typeof indexWords>>();
   const [failed, setFailed] = useState(false);
   const [limit, setLimit] = useState(20);
-
   useEffect(() => {
     let active = true;
-    import('../../decks/verified.txt?raw')
-      .then(({ default: raw }) => {
-        if (active) setIndex(indexWords(JSON.parse(raw) as Entry[]));
+    loadSearchData(english)
+      .then((rows) => {
+        if (active) setIndex(indexWords(rows));
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -19,27 +67,30 @@ export function VerifiedSearch() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [english]);
   const results = useMemo(
     () => (index ? lookup(index, query) : []),
     [index, query],
   );
-
   return (
-    <section className="space-y-3 text-sm">
-      <label className="block font-semibold" htmlFor="jp-search">
-        일본어·한자 검색
+    <>
+      <label className="block font-semibold" htmlFor="dict-search">
+        {english ? '영어 검색' : '일본어·한자 검색'}
       </label>
       <input
+        id="dict-search"
         type="search"
-        id="jp-search"
+        className="w-full rounded-xl border border-slate-300 px-3 py-2"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
           setLimit(20);
         }}
-        placeholder="일본어 표기, 읽기 또는 영어 뜻"
-        className="w-full rounded-xl border border-slate-300 px-3 py-2"
+        placeholder={
+          english
+            ? '영어 단어 또는 한국어 뜻'
+            : '일본어 표기, 읽기, 영어 뜻 또는 한자 훈음'
+        }
       />
       <p role="status" className="text-xs text-slate-600">
         {failed
@@ -49,28 +100,42 @@ export function VerifiedSearch() {
             : query.trim()
               ? '검색 결과 ' + results.length.toLocaleString('ko-KR') + '개'
               : index.length.toLocaleString('ko-KR') +
-                '개 · 영어 풀이만 제공 (한국어 번역 미검수)'}
+                (english
+                  ? '개 · 선별한 명사 뜻과 미국식 발음'
+                  : '개 · 한자 65개에 한국어 뜻·독음 제공')}
       </p>
       {results.length > 0 && (
-        <div className="max-h-64 overflow-y-auto" key={query}>
+        <div key={query} className="max-h-64 overflow-y-auto">
           <ul className="divide-y divide-slate-200">
-            {results.slice(0, limit).map(([term, reading, , gloss, ref]) => (
-              <li className="py-2" key={ref + term}>
-                <strong lang="ja">{term}</strong>
-                <span lang="ja" className="ml-2 text-slate-600">
-                  {reading}
-                </span>
+            {results.slice(0, limit).map(([term, reading, ko, gloss, ref]) => (
+              <li className="py-2" key={term + ref + reading}>
+                <strong lang={english ? 'en' : 'ja'}>{term}</strong>
+                <span className="ml-2 text-slate-600">{reading}</span>
                 <span className="ml-2 text-xs text-slate-500">
-                  {ref.endsWith('획')
-                    ? 'KANJIDIC2 · ' + ref
-                    : 'JMdict · ' + ref}
+                  {english
+                    ? '명사 · 미국식'
+                    : ref.endsWith('획')
+                      ? 'KANJIDIC2 · ' + ref
+                      : 'JMdict · ' + ref}
                 </span>
-                <p
-                  lang="en"
-                  className="mt-1 whitespace-pre-line text-xs leading-relaxed"
-                >
-                  {gloss}
-                </p>
+                {ko && (
+                  <p className="mt-1 font-medium text-teal-800">
+                    {ko.split('\n').map((m, i, a) => (
+                      <span key={m} className="block">
+                        {a.length > 1 ? i + 1 + '. ' : ''}
+                        {m}
+                      </span>
+                    ))}
+                  </p>
+                )}
+                {gloss && (
+                  <p
+                    lang="en"
+                    className="mt-1 whitespace-pre-line text-xs leading-relaxed"
+                  >
+                    {gloss}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
@@ -85,50 +150,6 @@ export function VerifiedSearch() {
           )}
         </div>
       )}
-      <div className="text-xs leading-relaxed text-slate-600 [&_a]:underline">
-        © James William BREEN 및 EDRDG ·{' '}
-        <a
-          href="https://www.edrdg.org/jmdict/j_jmdict.html"
-          target="_blank"
-          rel="noreferrer"
-        >
-          JMdict
-        </a>{' '}
-        ·{' '}
-        <a
-          href="https://www.edrdg.org/wiki/index.php/KANJIDIC_Project"
-          target="_blank"
-          rel="noreferrer"
-        >
-          KANJIDIC2
-        </a>{' '}
-        ·{' '}
-        <a
-          href="https://creativecommons.org/licenses/by-sa/4.0/"
-          target="_blank"
-          rel="noreferrer"
-        >
-          CC BY-SA 4.0
-        </a>
-        <p>
-          일본어·영어 필드 선별 및 형식 변경 ·{' '}
-          <a
-            href="https://github.com/scriptin/jmdict-simplified/releases/tag/3.6.2%2B20261221203755"
-            target="_blank"
-            rel="noreferrer"
-          >
-            2026-12-21 원본
-          </a>{' '}
-          ·{' '}
-          <a
-            href="https://www.edrdg.org/edrdg/licence.html"
-            target="_blank"
-            rel="noreferrer"
-          >
-            이용 조건
-          </a>
-        </p>
-      </div>
-    </section>
+    </>
   );
 }
