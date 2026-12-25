@@ -32,7 +32,7 @@ export function BulkAddModal({
       open={open}
       onClose={onClose}
       title="여러 장 추가"
-      description="단어를 검색하거나 가지고 있는 단어 목록을 붙여 넣으세요."
+      description="자료를 선택하거나 단어를 검색하고 목록을 붙여 넣을 수 있습니다."
       maxWidthClass="max-w-lg"
     >
       {/* ModalDialog는 열려 있을 때만 내용을 그리므로 열 때마다 처음부터 시작합니다. */}
@@ -156,6 +156,18 @@ function BulkAddForm({
         )
       ) : mode === 'deck' ? (
         <div className="max-h-64 space-y-2 overflow-y-auto p-0.5">
+          <p className="text-xs text-slate-600">
+            뜻과 확인된 읽기만 선별했습니다. 예문과 시험 등급은 포함하지
+            않습니다.{' '}
+            <a
+              href="/rights/index.html"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              출처와 이용 조건
+            </a>
+          </p>
           {getDecksFor(language).map((deck) => {
             const selected = selectedDeck?.id === deck.id;
             return (

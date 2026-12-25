@@ -3,6 +3,7 @@ export interface CardDraft {
   reading?: string;
   back: string;
   example?: string;
+  attribution?: string;
 }
 
 /** 앱에 들어 있는 자료 파일: 앞면|읽기|뜻|예문 */

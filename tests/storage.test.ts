@@ -131,3 +131,36 @@ it('preserves imported card IDs, edits and scheduling when the catalog is unavai
   ).toEqual([card]);
   expect(createSeedData().flashcards).toEqual([]);
 });
+
+it('restores attributed and legacy cards together without changing IDs or due dates', async () => {
+  const data = createSeedData();
+  const legacy = {
+    id: 'saved-before-decks',
+    subjectId: 'english',
+    blockId: 'vocab',
+    front: 'previous',
+    back: '사용자 수정',
+    intervalDays: 15,
+    reviewCount: 7,
+    nextReviewDate: '2027-01-01',
+    createdAt: '2026-12-01T00:00:00Z',
+  };
+  data.flashcards.push(legacy, {
+    ...legacy,
+    id: 'added-after-decks',
+    front: 'fixture',
+    attribution: '국립국어원 · 30616:1 · CC BY-SA 2.0 KR',
+  });
+  const backup = new File(
+    [
+      JSON.stringify({
+        app: 'study-webhub',
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        data,
+      }),
+    ],
+    'fixture.json',
+  );
+  expect((await readBackup(backup)).data.flashcards).toEqual(data.flashcards);
+});

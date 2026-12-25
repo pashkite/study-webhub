@@ -1,18 +1,71 @@
-import { it, expect } from 'vitest';
+import { it, expect, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { DECKS } from './legacyDecks';
 import { DECKS as published, loadDeck } from '../src/decks';
-import { getCardKey } from '../src/decks/parseCards';
+import {
+  getCardKey,
+  parseDeckFile,
+  removeDuplicates,
+} from '../src/decks/parseCards';
 import { indexWords, lookup, type Entry } from '../src/decks/dictionary';
 
-it('keeps unlicensed decks out of the published catalog', () => {
-  expect(published).toEqual([]);
+it('publishes only separately attributed reviewed senses and readings', async () => {
+  vi.stubGlobal(
+    'fetch',
+    async (url: string) => new Response(readFileSync('public' + url, 'utf8')),
+  );
+  try {
+    expect(published.map((d) => d.cardCount)).toEqual([
+      39, 47, 36, 36, 51, 51, 47,
+    ]);
+    const cards = (await Promise.all(published.map(loadDeck))).flat();
+    expect(removeDuplicates(cards, [])).toHaveLength(307);
+    expect(
+      removeDuplicates(
+        cards,
+        cards.map((c) => c.front.toUpperCase()),
+      ),
+    ).toEqual([]);
+    const approved = new Map<string, string[]>();
+    for (const file of ['nikl-dec', 'nikl10']) {
+      for (const line of readFileSync('public/rights/' + file + '.tsv', 'utf8')
+        .trim()
+        .split('\n')
+        .slice(1)) {
+        const [, term, reading, meaning, id, url] = line.split('\t');
+        approved.set(term, [reading, meaning, id, url]);
+      }
+    }
+    for (const card of cards) {
+      expect(card.example).toBeUndefined();
+      const entry = approved.get(card.front);
+      if (entry) {
+        const [reading, meaning, id, url] = entry;
+        expect(card.reading ?? '').toBe(reading);
+        expect(card.back).toBe(meaning);
+        expect(card.attribution).toContain(id);
+        expect(card.attribution).toContain(url);
+        expect(card.attribution).toContain('CC BY-SA 2.0 KR');
+      } else {
+        const [hun, sound] = card.back.split(' ');
+        expect(readFileSync('public/rights/hun10.tsv', 'utf8')).toContain(
+          [card.front, hun, sound].join('\t'),
+        );
+        expect(card.attribution).toContain(
+          'U+' + card.front.codePointAt(0)!.toString(16).toUpperCase(),
+        );
+        expect(card.attribution).toContain('CC BY-SA 4.0');
+      }
+    }
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('loads archived decks without repeated fronts or placeholder examples', async () => {
   const seen = new Set<string>();
   for (const deck of DECKS) {
-    const rows = await loadDeck(deck);
+    const rows = parseDeckFile((await deck.load()).default);
     expect(rows.length).toBe(deck.cardCount);
     for (const row of rows) {
       const key = deck.language + getCardKey(row.front);

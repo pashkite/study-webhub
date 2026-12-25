@@ -1,3 +1,5 @@
+# [12차 · 대체 카드 307장과 격리 Auth·REST 테스트](audit/checkpoint12.md)
+
 # [11차 검수 · 카드 배포 제외 및 로컬 DB 검사](audit/checkpoint11.md)
 
 # [10차 검수 및 출시 차단 사유](audit/checkpoint10.md)

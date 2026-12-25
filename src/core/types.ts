@@ -25,6 +25,7 @@ export interface FlashcardItem {
   reading?: string; // English IPA or Japanese furigana
   back: string;
   example?: string;
+  attribution?: string;
   intervalDays: number;
   dueAt?: string;
   nextReviewDate: string; // YYYY-MM-DD

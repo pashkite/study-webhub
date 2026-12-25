@@ -1,3 +1,4 @@
+import { CardSource } from './CardSource';
 import { useClock, useCardKeys } from '../../core/useClock';
 import {
   BookPlus,
@@ -251,6 +252,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                 )}
               </button>
 
+              {flipped && <CardSource value={currentCard.attribution} />}
               {/* SRS Evaluation Buttons */}
               {flipped ? (
                 <div className="grid grid-cols-3 gap-2.5">
@@ -338,6 +340,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                       <p className="mt-0.5 truncate text-xs text-slate-600">
                         {card.back}
                       </p>
+                      <CardSource value={card.attribution} />
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2.5">

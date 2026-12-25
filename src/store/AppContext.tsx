@@ -588,6 +588,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             reading: card.reading,
             back: card.back,
             example: card.example,
+            attribution: card.attribution,
             intervalDays: 0,
             nextReviewDate: addDaysToDateKey(today, Math.floor(index / perDay)),
             reviewCount: 0,

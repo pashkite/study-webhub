@@ -1,3 +1,4 @@
+import { CardSource } from '../blocks/flashcard/CardSource';
 import { useClock, useCardKeys } from '../core/useClock';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -158,6 +159,7 @@ export function ReviewSessionPage() {
             )}
           </button>
 
+          {flipped && <CardSource value={currentCard.attribution} />}
           {flipped ? (
             <div className="grid grid-cols-3 gap-2.5">
               <button

@@ -1,7 +1,9 @@
 // Test fixture only. No redistribution evidence for these eight decks.
 import type { DeckInfo } from '../src/decks';
 
-export const DECKS: DeckInfo[] = [
+export const DECKS: (Omit<DeckInfo, 'load'> & {
+  load: () => Promise<{ default: string }>;
+})[] = [
   {
     id: 'ja-n5',
     language: 'ja',
