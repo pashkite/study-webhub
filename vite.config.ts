@@ -9,6 +9,7 @@ const supplement = JSON.parse(readFileSync('audit/release7.json', 'utf8'));
 for (const [name, digest] of Object.entries({
   ...supplement.release,
   ...JSON.parse(readFileSync('audit/release8.json', 'utf8')).release,
+  ...JSON.parse(readFileSync('audit/release9.json', 'utf8')).release,
 })) {
   checkpoint.sha256['public/rights/' + name] = digest;
 }

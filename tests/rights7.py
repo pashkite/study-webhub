@@ -9,7 +9,9 @@ from checkpoint7 import extract
 root = Path("public/rights")
 report = json.loads(Path("audit/release7.json").read_text())
 for key, digest in (
-    report["release"] | json.loads(Path("audit/release8.json").read_text())["release"]
+    report["release"]
+    | json.loads(Path("audit/release8.json").read_text())["release"]
+    | json.loads(Path("audit/release9.json").read_text())["release"]
 ).items():
     assert hashlib.sha256((root / key).read_bytes()).hexdigest() == digest
     notice = (root / "index.html").read_text()
