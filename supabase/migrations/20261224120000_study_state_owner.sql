@@ -1,11 +1,96 @@
--- Review existing policies and grants in staging before deployment.
+-- Require one transaction for this file and the following upsert fence.
+set local lock_timeout = '3s';
+set local statement_timeout = '20s';
+set local search_path = pg_catalog;
 create table if not exists public.user_study_states (
   user_id uuid primary key references auth.users(id) on delete cascade,
   data jsonb not null,
   schema_version integer not null default 1,
   updated_at timestamptz not null default clock_timestamp()
 );
--- Run this migration as one transaction. Never rewrite unknown legacy data.
+-- The catalog transition is opt-in by exact shape. Never replace the old
+-- function: other dependencies and its ownership/ACL must remain untouched.
+lock table public.user_study_states in access exclusive mode;
+do $legacy$
+declare
+  target constant regclass := 'public.user_study_states'::regclass;
+  handler constant regprocedure := to_regprocedure('public.handle_user_study_states_updated_at()');
+  auth_role constant oid := 'authenticated'::regrole;
+  predicate constant text := '(auth.uid() = user_id)';
+begin
+  if not exists (select from pg_locks where pid = pg_backend_pid()
+        and locktype = 'relation' and relation = target
+        and mode = 'AccessExclusiveLock' and granted)
+  then raise exception 'Run the complete study transition in a single transaction'; end if;
+
+  if handler is null and not exists (
+    select from pg_attribute where attrelid = target and attname = 'created_at' and not attisdropped
+  ) then return; end if;
+
+  if (select count(*) from pg_trigger where tgrelid = target and not tgisinternal) <> 1
+    or (select count(*) from pg_trigger where tgfoid = handler) <> 1
+    or not exists (
+      select from pg_trigger t join pg_proc p on p.oid = t.tgfoid
+      where t.tgrelid = target and t.tgfoid = handler
+        and t.tgname = 'set_user_study_states_updated_at'
+        and not t.tgisinternal and t.tgenabled = 'O'
+        and t.tgtype = 19 -- ROW | BEFORE | UPDATE
+        and t.tgnargs = 0 and t.tgqual is null and t.tgattr = ''::int2vector
+        and t.tgconstraint = 0 and t.tgparentid = 0
+        and p.prokind = 'f' and p.pronargs = 0 and not p.proretset
+        and p.prorettype = 'trigger'::regtype and not p.prosecdef
+        and p.prolang = (select oid from pg_language where lanname = 'plpgsql')
+        and p.proconfig = array['search_path=""']
+        and p.provolatile = 'v' and not p.proisstrict and not p.proleakproof
+        and p.proparallel = 'u' and p.prosupport = 0
+        and p.prosrc ~* '^[[:space:]]*begin[[:space:]]+new[.]updated_at[[:space:]]*:=[[:space:]]*now[(][)];[[:space:]]*return[[:space:]]+new;[[:space:]]*end;[[:space:]]*$'
+    )
+  then raise exception 'Unexpected legacy study trigger or handler'; end if;
+
+  if not exists (select from pg_class where oid = target and relowner = 'postgres'::regrole
+       and relkind = 'r' and relrowsecurity and not relforcerowsecurity)
+    or (select count(*) from pg_attribute where attrelid = target and attnum > 0 and not attisdropped) <> 5
+    or (select count(*) from pg_attrdef where adrelid = target) <> 3
+    or (select count(*) from pg_constraint where conrelid = target and contype in ('p','f','c')) <> 3
+    or (select count(*) from pg_attrdef d join pg_attribute a
+        on a.attrelid = d.adrelid and a.attnum = d.adnum
+        where d.adrelid = target and (
+          (a.attname in ('created_at','updated_at') and a.atttypid = 'timestamptz'::regtype
+            and a.attnotnull and a.atttypmod in (-1,6) and pg_get_expr(d.adbin,d.adrelid) = 'now()')
+          or (a.attname = 'schema_version' and pg_get_expr(d.adbin,d.adrelid) = '1')
+        )) <> 3
+    or not exists (select from pg_constraint where conrelid = target and contype = 'c'
+        and convalidated and pg_get_expr(conbin,conrelid) = '(schema_version >= 1)')
+  then raise exception 'Unexpected legacy study table'; end if;
+
+  if (select count(*) from pg_policy where polrelid = target) <> 4
+    or (select count(*) from pg_policy p
+        join (values ('r','view'), ('a','insert'), ('w','update'), ('d','delete')) v(cmd,verb)
+          on p.polcmd::text = v.cmd and p.polname = 'Users can ' || v.verb || ' their own study state'
+        where p.polrelid = target and p.polpermissive and p.polroles = array[auth_role]
+          and pg_get_expr(p.polqual, target) is not distinct from
+            (case when v.cmd <> 'a' then predicate end)
+          and pg_get_expr(p.polwithcheck, target) is not distinct from
+            (case when v.cmd in ('a','w') then predicate end)) <> 4
+  then raise exception 'Unexpected legacy study policies'; end if;
+
+  if exists (select from pg_attribute where attrelid = target and attacl is not null and not attisdropped)
+    or exists (select from pg_class c, lateral aclexplode(c.relacl) x
+        where c.oid = target and (x.grantee not in (c.relowner,auth_role,'service_role'::regrole)
+          or (x.grantee = auth_role and (x.is_grantable or x.privilege_type not in
+             ('SELECT','INSERT','UPDATE','DELETE','TRUNCATE','TRIGGER','REFERENCES')))))
+    or (select count(*) from pg_class c, lateral aclexplode(c.relacl) x
+        where c.oid = target and x.grantee = auth_role and x.grantor = c.relowner) <> 7
+    or not exists (select from pg_roles where rolname = 'service_role' and rolbypassrls)
+    or exists (select from pg_roles where rolname in ('anon','authenticated') and
+       (rolbypassrls or rolsuper or pg_has_role(oid,'postgres','MEMBER')
+         or pg_has_role(oid,'service_role','MEMBER')))
+  then raise exception 'Unexpected legacy study privileges'; end if;
+
+  drop trigger set_user_study_states_updated_at on public.user_study_states;
+end;
+$legacy$;
+
 do $check$
 declare
   target constant regclass := 'public.user_study_states'::regclass;

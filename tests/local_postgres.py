@@ -31,7 +31,9 @@ def denied(c, sql, code="42501"):
 
 def suite(sock):
     def connect():
-        return psycopg2.connect(host=sock, port=5432, user="fixture", dbname="postgres")
+        return psycopg2.connect(
+            host=sock, port=5432, user="postgres", dbname="postgres"
+        )
 
     db = connect()
     c = db.cursor()
@@ -176,6 +178,9 @@ def suite(sock):
             "legacy" if existing else "fresh",
             "PK, RLS, permissions, two writers, cascade and rollback passed",
         )
+    from catalog14 import check
+
+    check(db, c, migration, fence, a, b)
     db.close()
 
 
@@ -196,7 +201,7 @@ if __name__ == "__main__":
             "-A",
             "trust",
             "-U",
-            "fixture",
+            "postgres",
             "--locale=C",
             "-E",
             "UTF8",

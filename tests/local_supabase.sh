@@ -40,7 +40,14 @@ for i in {1..25}; do
  sleep .4
 done
 $ready || { echo "Local Auth not ready"; exit 1; }
-if [[ ${1:-fresh} == legacy ]]; then
+if [[ ${1:-fresh} == catalog ]]; then
+sql -1 < tests/catalog14.sql
+sql <<'SQL'
+insert into auth.users(id) values ('00000000-0000-0000-0000-000000000011');
+insert into public.user_study_states(user_id,data,updated_at) values
+ ('00000000-0000-0000-0000-000000000011','{"fixture":"preserve"}','2026-01-01 00:00:00.123456+00');
+SQL
+elif [[ ${1:-fresh} == legacy ]]; then
 sql <<'SQL'
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000000011');
 create table public.user_study_states (
@@ -55,13 +62,13 @@ create policy old_allow on public.user_study_states for all using(true) with che
 SQL
 fi
 sql -1 < supabase/migrations/20261224080000_delete_own_account.sql
-sql -1 < supabase/migrations/20261224120000_study_state_owner.sql
-sql -1 < supabase/migrations/20261226150000_reject_legacy_upsert.sql
+cat supabase/migrations/20261224120000_study_state_owner.sql \
+    supabase/migrations/20261226150000_reject_legacy_upsert.sql | sql -1 -f -
 run api -e PGRST_DB_URI="postgres://authenticator:$pass@db:5432/postgres" -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$secret" postgrest/postgrest:v12.2.12@sha256:5f4ce744539bbba786b4e24dbbd95bdb2a956dcf568c5374995a0ff4a68f5bd2
 sleep 1
 docker run --rm -i --network "$net" python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc python - < tests/local_api.py
 
-if [[ ${1:-fresh} == legacy ]]; then
+if [[ ${1:-fresh} == legacy || ${1:-fresh} == catalog ]]; then
  sql <<'SQL'
 do $$begin
  if not exists (select from public.user_study_states where user_id='00000000-0000-0000-0000-000000000011'
