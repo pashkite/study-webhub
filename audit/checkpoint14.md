@@ -20,7 +20,7 @@ python -B tests/local_postgres.py
 bash tests/local_supabase.sh catalog ui
 ```
 
-[카탈로그 회귀 검사](../tests/catalog14.py)와 [로컬 서비스 실행기](../tests/local_supabase.sh) 전용이다. tests/catalog14.sql에는 역할 생성과 예시 권한 부여가 포함돼 있으므로 실제 환경에 실행하지 않는다.
+[카탈로그 회귀 검사](https://github.com/pashkite/study-webhub/blob/5645e8a/tests/catalog14.py)와 [로컬 서비스 실행기](../tests/local_supabase.sh) 전용이다. tests/catalog14.sql에는 역할 생성과 예시 권한 부여가 포함돼 있으므로 실제 환경에 실행하지 않는다.
 
 ## 추후 별도 승인 시 전환 절차
 

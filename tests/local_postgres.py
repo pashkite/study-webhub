@@ -178,7 +178,7 @@ def suite(sock):
             "legacy" if existing else "fresh",
             "PK, RLS, permissions, two writers, cascade and rollback passed",
         )
-    from catalog14 import check
+    from catalog15 import check
 
     check(db, c, migration, fence, a, b)
     db.close()

@@ -41,7 +41,7 @@ for i in {1..25}; do
 done
 $ready || { echo "Local Auth not ready"; exit 1; }
 if [[ ${1:-fresh} == catalog ]]; then
-sql -1 < tests/catalog14.sql
+sql -1 < tests/catalog15.sql
 sql <<'SQL'
 insert into auth.users(id) values ('00000000-0000-0000-0000-000000000011');
 insert into public.user_study_states(user_id,data,updated_at) values
@@ -62,8 +62,14 @@ create policy old_allow on public.user_study_states for all using(true) with che
 SQL
 fi
 sql -1 < supabase/migrations/20261224080000_delete_own_account.sql
-cat supabase/migrations/20261224120000_study_state_owner.sql \
+if [[ ${1:-fresh} == catalog ]]; then
+  python scripts/study_transition.py | sql -X -f -
+  python scripts/study_transition.py --commit-script | sql -X -f -
+  echo 'History guard, rollback rehearsal and atomic ledger transition passed'
+else
+  cat supabase/migrations/20261224120000_study_state_owner.sql \
     supabase/migrations/20261226150000_reject_legacy_upsert.sql | sql -1 -f -
+fi
 run api -e PGRST_DB_URI="postgres://authenticator:$pass@db:5432/postgres" -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$secret" postgrest/postgrest:v12.2.12@sha256:5f4ce744539bbba786b4e24dbbd95bdb2a956dcf568c5374995a0ff4a68f5bd2
 sleep 1
 docker run --rm -i --network "$net" python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc python - < tests/local_api.py

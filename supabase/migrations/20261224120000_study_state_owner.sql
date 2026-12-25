@@ -16,7 +16,8 @@ declare
   target constant regclass := 'public.user_study_states'::regclass;
   handler constant regprocedure := to_regprocedure('public.handle_user_study_states_updated_at()');
   auth_role constant oid := 'authenticated'::regrole;
-  predicate constant text := '(auth.uid() = user_id)';
+  predicate constant text := '(( SELECT auth.uid() AS uid) = user_id)';
+  owner_role constant oid := 'postgres'::regrole;
 begin
   if not exists (select from pg_locks where pid = pg_backend_pid()
         and locktype = 'relation' and relation = target
@@ -26,6 +27,17 @@ begin
   if handler is null and not exists (
     select from pg_attribute where attrelid = target and attname = 'created_at' and not attisdropped
   ) then return; end if;
+
+  if current_setting('server_version_num')::int / 10000 <> 17
+    or not exists (
+      select from pg_proc p where p.oid = handler and p.proowner = owner_role
+        and (select count(*) = 5 and count(distinct x.grantee) = 5
+               and bool_and(x.grantor = owner_role and not x.is_grantable
+                 and x.privilege_type = 'EXECUTE'
+                 and x.grantee in (0,owner_role,'anon'::regrole,auth_role,'service_role'::regrole))
+             from aclexplode(p.proacl) x)
+    )
+  then raise exception 'Unexpected legacy handler owner, ACL or server version'; end if;
 
   if (select count(*) from pg_trigger where tgrelid = target and not tgisinternal) <> 1
     or (select count(*) from pg_trigger where tgfoid = handler) <> 1
@@ -75,12 +87,13 @@ begin
   then raise exception 'Unexpected legacy study policies'; end if;
 
   if exists (select from pg_attribute where attrelid = target and attacl is not null and not attisdropped)
-    or exists (select from pg_class c, lateral aclexplode(c.relacl) x
-        where c.oid = target and (x.grantee not in (c.relowner,auth_role,'service_role'::regrole)
-          or (x.grantee = auth_role and (x.is_grantable or x.privilege_type not in
-             ('SELECT','INSERT','UPDATE','DELETE','TRUNCATE','TRIGGER','REFERENCES')))))
-    or (select count(*) from pg_class c, lateral aclexplode(c.relacl) x
-        where c.oid = target and x.grantee = auth_role and x.grantor = c.relowner) <> 7
+    -- Require every distinct role/privilege pair, not just a total row count.
+    or not (select count(*) = 24 and count(distinct (x.grantee,x.privilege_type)) = 24
+              and bool_and(x.grantor = owner_role and not x.is_grantable
+                and x.grantee in (owner_role,auth_role,'service_role'::regrole)
+                and x.privilege_type in ('SELECT','INSERT','UPDATE','DELETE',
+                                         'TRUNCATE','TRIGGER','REFERENCES','MAINTAIN'))
+            from pg_class c, lateral aclexplode(c.relacl) x where c.oid = target)
     or not exists (select from pg_roles where rolname = 'service_role' and rolbypassrls)
     or exists (select from pg_roles where rolname in ('anon','authenticated') and
        (rolbypassrls or rolsuper or pg_has_role(oid,'postgres','MEMBER')
@@ -138,9 +151,11 @@ declare
   target constant regclass := 'public.user_study_states'::regclass;
 begin
   if has_any_column_privilege('anon', target, 'SELECT,INSERT,UPDATE,REFERENCES')
-    or has_table_privilege('anon', target, 'DELETE,TRUNCATE,TRIGGER')
-    or has_table_privilege('authenticated', target, 'TRUNCATE,TRIGGER')
+    or has_table_privilege('anon', target, 'DELETE,TRUNCATE,TRIGGER,MAINTAIN')
+    or has_table_privilege('authenticated', target, 'TRUNCATE,TRIGGER,MAINTAIN')
     or has_any_column_privilege('authenticated', target, 'REFERENCES')
+    or exists (select from pg_roles where rolname in ('anon','authenticated')
+               and pg_has_role(oid,'pg_maintain','MEMBER'))
     or exists (select from pg_roles r join pg_class c on c.oid = target
       where r.rolname = 'authenticated' and
       (r.rolsuper or r.rolbypassrls or pg_has_role(r.oid, c.relowner, 'USAGE')))
