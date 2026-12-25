@@ -283,8 +283,9 @@ export function AuthModal({ open, onClose }: AuthModalProps) {
           <div className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
             <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
             <p>
-              처음 로그인하면 현재 기기에 저장된 학습 데이터가 클라우드로 자동
-              이전됩니다. 기존 클라우드 데이터가 있으면 자동으로 불러옵니다.
+              로그인 전 기록은 계정과 별도로 이 기기에 남습니다. 기록을 옮기려면
+              로그인 전에 설정에서 파일로 백업하세요. 복원하면 계정 기록이
+              바뀌므로 기존 계정 기록도 먼저 백업하세요.
             </p>
           </div>
         </div>

@@ -8,9 +8,11 @@ secret=$(openssl rand -hex 32)
 pass=$(openssl rand -hex 15)
 docker network create --internal "$net" >/dev/null
 cleanup() {
-  docker rm -fv "$net-api" "$net-auth" "$net-db" >/dev/null 2>&1 || true
+  if [[ -n ${build_dir:-} ]]; then rm -rf -- "$build_dir"; fi
+  docker rm -fv "$net-bridge" "$net-api" "$net-auth" "$net-db" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null
 }
+build_dir=
 trap cleanup EXIT
 run() { docker run --network "$net" --name "$net-$1" --network-alias "$1" -d "${@:2}" >/dev/null; }
 sql() { docker exec -i "$net-db" psql "$@" -v ON_ERROR_STOP=1 -U postgres -q; }
@@ -54,6 +56,7 @@ SQL
 fi
 sql -1 < supabase/migrations/20261224080000_delete_own_account.sql
 sql -1 < supabase/migrations/20261224120000_study_state_owner.sql
+sql -1 < supabase/migrations/20261226150000_reject_legacy_upsert.sql
 run api -e PGRST_DB_URI="postgres://authenticator:$pass@db:5432/postgres" -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$secret" postgrest/postgrest:v12.2.12@sha256:5f4ce744539bbba786b4e24dbbd95bdb2a956dcf568c5374995a0ff4a68f5bd2
 sleep 1
 docker run --rm -i --network "$net" python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc python - < tests/local_api.py
@@ -67,4 +70,12 @@ do $$begin
 end$$;
 SQL
  echo 'Legacy record preserved'
+fi
+
+if [[ ${2:-} == ui ]]; then
+  build_dir=$(mktemp -d)
+  run bridge python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc sleep 240
+  VITE_SUPABASE_URL=http://127.0.0.1:4193 VITE_SUPABASE_PUBLISHABLE_KEY=local-only \
+    node_modules/.bin/vite build --outDir "$build_dir"
+  python -u tests/sdk13.py "$net" "$build_dir"
 fi

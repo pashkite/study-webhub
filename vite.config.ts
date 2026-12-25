@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 
 const checkpoint = JSON.parse(readFileSync('audit/release6.json', 'utf8'));
 const supplement = JSON.parse(readFileSync('audit/release7.json', 'utf8'));
@@ -144,6 +144,23 @@ function serviceWorker(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), dictionaryAssets(), serviceWorker()],
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), 'VITE_SUPABASE_');
+  const cloud =
+    env.VITE_SUPABASE_URL?.trim() &&
+    (env.VITE_SUPABASE_PUBLISHABLE_KEY ?? env.VITE_SUPABASE_ANON_KEY)?.trim();
+  return {
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: cloud
+              ? [{ name: 'supabase', test: /node_modules[\\/]@supabase[\\/]/ }]
+              : [],
+          },
+        },
+      },
+    },
+    plugins: [react(), tailwindcss(), dictionaryAssets(), serviceWorker()],
+  };
 });

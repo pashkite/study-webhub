@@ -7,6 +7,7 @@ from threading import Barrier
 import psycopg2
 
 migration = next(Path("supabase/migrations").glob("*study_state_owner.sql")).read_text()
+fence = next(Path("supabase/migrations").glob("*reject_legacy_upsert.sql")).read_text()
 delete = next(Path("supabase/migrations").glob("*delete_own_account.sql")).read_text()
 a, b = ["00000000-0000-0000-0000-00000000000" + x for x in ("1", "2")]
 table = "public.user_study_states"
@@ -135,6 +136,23 @@ def suite(sock):
             assert wins[0].microsecond == 123457
         c.execute("select * from " + table + " order by user_id")
         snapshot = c.fetchall()
+        # Reproduce 20aeca5 without committing the stale synthetic payload.
+        legacy_sql = f"""insert into {table} (user_id,data,schema_version)
+          values ('{a}', '{{"stale":true}}',1)
+          on conflict(user_id) do update set data=excluded.data,
+          schema_version=excluded.schema_version returning data"""
+        rest_role = f"set local role authenticated;set local fixture.uid='{a}';set local request.method='POST'"
+        c.execute(rest_role)
+        c.execute(legacy_sql)
+        assert c.fetchone()[0] == {"stale": True}
+        db.rollback()
+        c.execute(fence)
+        c.execute(rest_role)
+        denied(c, legacy_sql)
+        c.execute(f"select data,updated_at from {table} where user_id='{a}'")
+        assert c.fetchone() == (snapshot[0][1], wins[0])
+        db.rollback()
+        print("Legacy upsert reproduced and rolled back; guarded write rejected")
         c.execute(
             f"set local role authenticated;set local fixture.uid='{a}';select public.delete_own_account();reset role;select user_id from {table}"
         )

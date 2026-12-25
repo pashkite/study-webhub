@@ -8,8 +8,10 @@ urllib.request.install_opener(
 api = "http://api:3000/user_study_states"
 
 
-def call(url, method="GET", token=None, data=None, expected=(200, 201)):
+def call(url, method="GET", token=None, data=None, expected=(200, 201), merge=False):
     headers = {"Content-Type": "application/json", "Prefer": "return=representation"}
+    if merge:
+        headers["Prefer"] = "resolution=merge-duplicates,return=representation"
     if token:
         headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request(
@@ -46,6 +48,12 @@ a, ta = signup()
 b, tb = signup()
 row = dict(user_id=a, data={"flashcards": [{"id": "fixture"}]}, schema_version=1)
 stamp = call(api, "POST", ta, row)[0]["updated_at"]
+assert (
+    call(api + "?on_conflict=user_id", "POST", ta, row, (403,), merge=True)["code"]
+    == "42501"
+)
+assert call(api, token=ta)[0]["updated_at"] == stamp
+print("REST legacy upsert blocked, version intact")
 call(api, expected=(401, 403))
 assert call(api, token=tb) == []
 call(api, "POST", tb, row, (403,))
