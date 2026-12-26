@@ -1,16 +1,22 @@
+import { Insights } from '../components/Insights';
+import { useClock } from '../core/useClock';
 import { BookOpen, Coins, FileText, Flame } from 'lucide-react';
 import { StudyHeatmapCard } from '../components/dashboard/StudyHeatmapCard';
 import { getTodayKey } from '../core/date';
 import { calculateStudyStreak } from '../core/economy';
 import { getDueCards } from '../core/srs';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 
 export function StatsPage() {
   const { data } = useApp();
-  const today = getTodayKey();
+  const now = useClock();
+  const today = getTodayKey(new Date(now));
   const streak = calculateStudyStreak(data.economy.dailyActivity, today);
   const dueCount = getDueCards(data.flashcards, today).length;
-  const totalReviews = data.flashcards.reduce((sum, c) => sum + c.reviewCount, 0);
+  const totalReviews = data.flashcards.reduce(
+    (sum, c) => sum + c.reviewCount,
+    0
+  );
 
   const cards = [
     {
@@ -73,6 +79,7 @@ export function StatsPage() {
         })}
       </div>
 
+      <Insights full />
       <StudyHeatmapCard days={140} />
     </div>
   );

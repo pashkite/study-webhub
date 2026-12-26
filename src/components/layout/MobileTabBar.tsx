@@ -1,6 +1,6 @@
 import { BarChart3, BookOpen, Home, House, Settings } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getBlockRoute } from '../../subjects/registry';
 
 export function MobileTabBar() {
@@ -54,7 +54,9 @@ export function MobileTabBar() {
               key={tab.label}
               to={tab.to}
               className={`flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-medium transition-colors ${
-                active ? 'text-slate-900' : 'text-slate-400 hover:text-slate-600'
+                active
+                  ? 'text-slate-900'
+                  : 'text-slate-400 hover:text-slate-600'
               }`}
             >
               <Icon className={`h-4 w-4 ${active ? 'stroke-[2.25]' : ''}`} />

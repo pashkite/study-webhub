@@ -2,7 +2,7 @@ import { ArrowRight, Coins } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { IsometricRoom } from '../../room/IsometricRoom';
 import { getHouseTier, getNextHouseTier } from '../../room/houseTiers';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 export function RoomPreviewCard() {
   const { data } = useApp();
@@ -10,7 +10,10 @@ export function RoomPreviewCard() {
   const nextTier = getNextHouseTier(data.room.tierId);
 
   const progressPercent = nextTier
-    ? Math.min(100, Math.round((data.economy.coins / nextTier.upgradeCost) * 100))
+    ? Math.min(
+        100,
+        Math.round((data.economy.coins / nextTier.upgradeCost) * 100)
+      )
     : 100;
 
   return (

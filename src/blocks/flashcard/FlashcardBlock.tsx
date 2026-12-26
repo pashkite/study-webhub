@@ -1,3 +1,5 @@
+import { CardSource } from './CardSource';
+import { useClock, useCardKeys } from '../../core/useClock';
 import {
   BookPlus,
   CheckCircle2,
@@ -11,7 +13,7 @@ import { useMemo, useState } from 'react';
 import { getTodayKey } from '../../core/date';
 import { calculateNextIntervalDays, isCardDue } from '../../core/srs';
 import type { FlashcardItem, SrsRating } from '../../core/types';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getLanguageMeta } from '../../subjects/registry';
 import { AddCardModal } from './AddCardModal';
 import { BulkAddModal } from './BulkAddModal';
@@ -22,8 +24,10 @@ export interface FlashcardBlockProps {
 }
 
 export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
-  const { data, reviewFlashcard, deleteFlashcard, requestConfirm } = useApp();
-  const today = getTodayKey();
+  const { data, setData, reviewFlashcard, deleteFlashcard, requestConfirm } =
+    useApp();
+  const now = useClock();
+  const today = getTodayKey(new Date(now));
 
   const subject = data.subjects.find((s) => s.id === subjectId);
   const readingToggleLabel = getLanguageMeta(subject).readingLabel;
@@ -37,10 +41,11 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
   );
 
   const dueCards = useMemo(
-    () => blockCards.filter((c) => isCardDue(c, today)),
-    [blockCards, today]
+    () => blockCards.filter((c) => isCardDue(c, today, now)),
+    [blockCards, today, now]
   );
 
+  const [limit, show] = useState(100);
   const [mode, setMode] = useState<'review' | 'list'>('review');
   const [showReading, setShowReading] = useState(
     data.profile.showReadingByDefault
@@ -75,6 +80,12 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
     if (confirmed) deleteFlashcard(card.id);
   };
 
+  useCardKeys(
+    !!currentCard && mode === 'review',
+    flipped,
+    () => setFlipped(!flipped),
+    handleRate
+  );
   return (
     <div className="space-y-5">
       {/* Toolbar */}
@@ -92,7 +103,8 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            학습 모드 ({dueCards.length > 0 ? `복습 ${dueCards.length}` : '자유 복습'})
+            학습 모드 (
+            {dueCards.length > 0 ? `복습 ${dueCards.length}` : '자유 복습'})
           </button>
           <button
             type="button"
@@ -181,10 +193,12 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                 <div className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50/70 px-4 py-2.5 text-xs text-emerald-800">
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    오늘 예정된 복습을 모두 마쳤습니다! 자유 복습 모드로 전환되었습니다.
+                    오늘 예정된 복습을 모두 마쳤습니다! 자유 복습 모드로
+                    전환되었습니다.
                   </span>
                   <span className="tabular-nums text-emerald-700">
-                    {(practiceIndex % activeQueue.length) + 1} / {activeQueue.length}
+                    {(practiceIndex % activeQueue.length) + 1} /{' '}
+                    {activeQueue.length}
                   </span>
                 </div>
               )}
@@ -238,6 +252,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                 )}
               </button>
 
+              {flipped && <CardSource value={currentCard.attribution} />}
               {/* SRS Evaluation Buttons */}
               {flipped ? (
                 <div className="grid grid-cols-3 gap-2.5">
@@ -248,7 +263,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                   >
                     <span className="text-sm font-semibold">모름</span>
                     <span className="mt-0.5 text-[11px] text-rose-600">
-                      {calculateNextIntervalDays(currentCard.intervalDays, 'unknown')}일 후
+                      10분 후
                     </span>
                   </button>
                   <button
@@ -258,7 +273,11 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                   >
                     <span className="text-sm font-semibold">애매함</span>
                     <span className="mt-0.5 text-[11px] text-amber-700">
-                      {calculateNextIntervalDays(currentCard.intervalDays, 'fuzzy')}일 후
+                      {calculateNextIntervalDays(
+                        currentCard.intervalDays,
+                        'fuzzy'
+                      )}
+                      일 후
                     </span>
                   </button>
                   <button
@@ -268,7 +287,11 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                   >
                     <span className="text-sm font-semibold">알겠음</span>
                     <span className="mt-0.5 text-[11px] text-emerald-700">
-                      {calculateNextIntervalDays(currentCard.intervalDays, 'know')}일 후
+                      {calculateNextIntervalDays(
+                        currentCard.intervalDays,
+                        'know'
+                      )}
+                      일 후
                     </span>
                   </button>
                 </div>
@@ -296,7 +319,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
             </div>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {blockCards.map((card) => {
+              {blockCards.slice(0, limit).map((card) => {
                 const due = isCardDue(card, today);
                 return (
                   <li
@@ -317,6 +340,7 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                       <p className="mt-0.5 truncate text-xs text-slate-600">
                         {card.back}
                       </p>
+                      <CardSource value={card.attribution} />
                     </div>
 
                     <div className="flex shrink-0 items-center gap-2.5">
@@ -330,6 +354,23 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                         {due ? '오늘 복습' : `${card.nextReviewDate}`}
                       </span>
                       <button
+                        className="text-xs"
+                        onClick={() => {
+                          const front = prompt('앞면', card.front)?.trim();
+                          if (!front) return;
+                          const back = prompt('뒷면', card.back)?.trim();
+                          if (back)
+                            setData((d) => ({
+                              ...d,
+                              flashcards: d.flashcards.map((c) =>
+                                c.id === card.id ? { ...c, front, back } : c
+                              ),
+                            }));
+                        }}
+                      >
+                        수정
+                      </button>
+                      <button
                         type="button"
                         onClick={() => void handleDelete(card)}
                         aria-label={`${card.front} 삭제`}
@@ -341,6 +382,13 @@ export function FlashcardBlock({ subjectId, blockId }: FlashcardBlockProps) {
                   </li>
                 );
               })}
+              {blockCards.length > limit && (
+                <li>
+                  <button onClick={() => show(limit + 100)}>
+                    100장 더 보기
+                  </button>
+                </li>
+              )}
             </ul>
           )}
         </div>

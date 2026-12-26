@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ui/ModalDialog';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 const CHOICE_COUNT = 4;
 const MIN_CHOICES = 2;

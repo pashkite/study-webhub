@@ -3,6 +3,7 @@ export interface CardDraft {
   reading?: string;
   back: string;
   example?: string;
+  attribution?: string;
 }
 
 /** 앱에 들어 있는 자료 파일: 앞면|읽기|뜻|예문 */
@@ -58,7 +59,7 @@ export function parsePastedCards(text: string): ParsedPaste {
 
 /** 같은 단어인지 비교할 때 쓰는 값. 대소문자와 앞뒤 공백은 무시합니다. */
 export function getCardKey(front: string): string {
-  return front.trim().normalize('NFC').toLowerCase();
+  return front.trim().normalize('NFKC').toLowerCase();
 }
 
 /** 이미 있거나 목록 안에서 겹치는 단어를 뺍니다. */

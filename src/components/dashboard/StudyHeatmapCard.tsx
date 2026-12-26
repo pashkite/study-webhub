@@ -1,7 +1,8 @@
+import { useClock } from '../../core/useClock';
 import { Sprout } from 'lucide-react';
 import { getRecentDateKeys, getTodayKey } from '../../core/date';
 import { calculateStudyStreak } from '../../core/economy';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 function getCellColor(count: number): string {
   if (count <= 0) return 'bg-slate-100';
@@ -13,7 +14,7 @@ function getCellColor(count: number): string {
 
 export function StudyHeatmapCard({ days = 70 }: { days?: number }) {
   const { data } = useApp();
-  const today = getTodayKey();
+  const today = getTodayKey(new Date(useClock()));
   const keys = getRecentDateKeys(days);
   const streak = calculateStudyStreak(data.economy.dailyActivity, today);
 

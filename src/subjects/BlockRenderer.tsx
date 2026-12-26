@@ -24,6 +24,7 @@ export function BlockRenderer({
     case 'note':
       return (
         <MarkdownNoteBlock
+          key={initialNoteId}
           subjectId={subjectId}
           blockId={block.id}
           initialNoteId={initialNoteId}

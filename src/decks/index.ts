@@ -1,5 +1,5 @@
 import type { LanguageHint } from '../subjects/registry';
-import { parseDeckFile, type CardDraft } from './parseCards';
+import type { CardDraft } from './parseCards';
 
 export interface DeckInfo {
   id: string;
@@ -7,20 +7,81 @@ export interface DeckInfo {
   title: string;
   description: string;
   cardCount: number;
-  /** 고를 때만 내려받습니다. */
-  load: () => Promise<{ default: string }>;
+  load: () => Promise<CardDraft[]>;
 }
 
-/** 앱에 들어 있는 단어 자료. 새 자료는 data 폴더에 파일을 넣고 여기에 추가합니다. */
+async function rows(file: string) {
+  const response = await fetch('/rights/' + file + '.tsv');
+  if (!response.ok) throw new Error(file);
+  return (await response.text())
+    .trimEnd()
+    .split('\n')
+    .slice(1)
+    .map((line) => line.split('\t'));
+}
+
+function nouns(
+  language: 'en' | 'ja',
+  file: 'nikl-dec' | 'nikl10',
+  part: number,
+  count: number,
+  offset = 0,
+): DeckInfo {
+  return {
+    id: file + '-' + language + '-' + part,
+    language,
+    title: (language === 'en' ? '영어' : '일본어') + ' 명사 ' + part,
+    description: '국립국어원 한국어기초사전 · CC BY-SA 2.0 KR',
+    cardCount: count,
+    async load() {
+      return (await rows(file))
+        .filter(([lang]) => lang === language)
+        .slice(offset, offset + count)
+        .map(([, front, reading, back, sense, url, candidate]) => ({
+          front,
+          back,
+          reading: reading || undefined,
+          attribution:
+            '국립국어원 한국어기초사전 · ' +
+            sense +
+            ' · CC BY-SA 2.0 KR · 카드로 편집 · ' +
+            candidate +
+            ' ' +
+            url,
+        }));
+    },
+  };
+}
+
+// Source rows stay in their separately licensed, hash-checked PWA assets.
 export const DECKS: DeckInfo[] = [
-  { id: 'ja-n5', language: 'ja', title: '일본어 N5', description: '일상에서 가장 먼저 배우는 기초 단어', cardCount: 50, load: () => import('./data/ja-n5.txt?raw') },
-  { id: 'ja-n4', language: 'ja', title: '일본어 N4', description: '생활과 학교에서 자주 쓰는 단어', cardCount: 50, load: () => import('./data/ja-n4.txt?raw') },
-  { id: 'ja-n3', language: 'ja', title: '일본어 N3', description: '뉴스와 대화에 자주 나오는 중급 단어', cardCount: 50, load: () => import('./data/ja-n3.txt?raw') },
-  { id: 'ja-n2', language: 'ja', title: '일본어 N2', description: '업무와 신문에 쓰이는 단어', cardCount: 50, load: () => import('./data/ja-n2.txt?raw') },
-  { id: 'ja-n1', language: 'ja', title: '일본어 N1', description: '논설과 격식 있는 글에 쓰이는 고급 단어', cardCount: 50, load: () => import('./data/ja-n1.txt?raw') },
-  { id: 'en-basic', language: 'en', title: '영어 기초', description: '꼭 알아야 할 기본 동사와 형용사', cardCount: 50, load: () => import('./data/en-basic.txt?raw') },
-  { id: 'en-daily', language: 'en', title: '영어 일상 회화', description: '생활 표현과 자주 쓰는 구동사', cardCount: 50, load: () => import('./data/en-daily.txt?raw') },
-  { id: 'en-toeic', language: 'en', title: '영어 토익·비즈니스', description: '업무, 메일, 시험에 자주 나오는 단어', cardCount: 50, load: () => import('./data/en-toeic.txt?raw') },
+  nouns('en', 'nikl-dec', 1, 39),
+  nouns('en', 'nikl10', 2, 47),
+  nouns('ja', 'nikl-dec', 1, 36),
+  nouns('ja', 'nikl-dec', 2, 36, 36),
+  nouns('ja', 'nikl10', 3, 51),
+  nouns('ja', 'nikl10', 4, 51, 51),
+  {
+    id: 'hun10-ko',
+    language: 'ja',
+    title: '한자 훈과 음',
+    description: '한국어 훈음 · libhangul 외 · CC BY-SA 4.0',
+    cardCount: 47,
+    async load() {
+      return (await rows('hun10')).map(([front, hun, sound]) => {
+        const code = front.codePointAt(0)!.toString(16).toUpperCase();
+        return {
+          front,
+          back: hun + ' ' + sound,
+          attribution:
+            'libhangul © 2005, 2006 Choe Hwanjin · Unihan · KANJIDIC2 · U+' +
+            code +
+            ' · CC BY-SA 4.0 · 카드로 편집 https://www.unicode.org/cgi-bin/GetUnihanData.pl?codepoint=' +
+            code,
+        };
+      });
+    },
+  },
 ];
 
 export function getDecksFor(language: LanguageHint | undefined): DeckInfo[] {
@@ -29,5 +90,11 @@ export function getDecksFor(language: LanguageHint | undefined): DeckInfo[] {
 }
 
 export async function loadDeck(deck: DeckInfo): Promise<CardDraft[]> {
-  return parseDeckFile((await deck.load()).default);
+  const cards = await deck.load();
+  if (
+    cards.length !== deck.cardCount ||
+    cards.some((c) => !c.front || !c.back || !c.attribution)
+  )
+    throw new Error('Incomplete deck');
+  return cards;
 }

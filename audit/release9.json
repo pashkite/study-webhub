@@ -1,0 +1,49 @@
+{
+  "inputs": {
+    "krdict-20261219-candidate-evidence.zip": "fe25137f4c7b0c142b5ea339d8f7a38550ada998d498a323277a25f08073872e",
+    "kowiktionary-20261201.jsonl.gz": "2250c1e2da72eb9af7b9225fc2661a0312016ec6186918bf7bf956a2e7b6ca88",
+    "dot-kaikki-candidate-evidence.zip": "5f3a4e4efa1fc25a6fbc51380aa763202fe4cb89832c8852979be10449050a61",
+    "../lookup-7.csv": "ffdd6f3188806d280d92c7c5980727e6ccecfa9147bb109e1fa0b6426e7c8a99"
+  },
+  "results": {
+    "kanji": {
+      "dot": 1328,
+      "nikl": 0,
+      "direct": 0,
+      "reverse": 0,
+      "hanja": 984,
+      "both": 0,
+      "current": 0,
+      "prior": 0,
+      "rows": 2694
+    },
+    "ja": {
+      "dot": 4906,
+      "nikl": 14577,
+      "direct": 4785,
+      "reverse": 423,
+      "hanja": 0,
+      "both": 3232,
+      "current": 1183,
+      "prior": 1326,
+      "rows": 23596,
+      "added": 72
+    },
+    "en": {
+      "dot": 6829,
+      "nikl": 9733,
+      "direct": 4330,
+      "reverse": 7909,
+      "hanja": 0,
+      "both": 1254,
+      "current": 667,
+      "prior": 1206,
+      "rows": 21276,
+      "added": 39
+    }
+  },
+  "release": {
+    "index.html": "123c52125cc59aead6532168de81b33982358eaa4e00b05d5c7ecf781f643a44",
+    "nikl-dec.tsv": "05a05f3eea497524ff7d1c90bb818b6ff9e41d80f8873b0760aaee6a223d85e1"
+  }
+}

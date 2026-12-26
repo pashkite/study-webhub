@@ -1,12 +1,14 @@
+import { useClock } from '../../core/useClock';
 import { Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getTodayKey } from '../../core/date';
 import { countDueBySubject, getDueCards } from '../../core/srs';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 
 export function TodayReviewCard() {
   const { data } = useApp();
-  const today = getTodayKey();
+  const now = useClock();
+  const today = getTodayKey(new Date(now));
   const dueCards = getDueCards(data.flashcards, today);
   const dueBySubject = countDueBySubject(data.flashcards, today);
 

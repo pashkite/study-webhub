@@ -1,3 +1,4 @@
+import { Pet } from './Pet';
 import {
   useEffect,
   useRef,
@@ -105,8 +106,7 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
       const { w } = getFootprint(item.furnitureId, item.rotation);
       const start = toWall(from);
       const end = toWall(to);
-      const grabbed =
-        start.wall === item.wall ? start.t - item.x : w / 2;
+      const grabbed = start.wall === item.wall ? start.t - item.x : w / 2;
       return { x: Math.round(end.t - grabbed), y: 0, wall: end.wall };
     }
     const start = toFloor(from);
@@ -138,7 +138,10 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
     );
     if (!drag.target && distance < DRAG_THRESHOLD) return;
     if (!drag.target) editor?.onSelect(drag.item.instanceId);
-    setDrag({ ...drag, target: getTarget(drag.item, drag.startPoint, toPoint(e)) });
+    setDrag({
+      ...drag,
+      target: getTarget(drag.item, drag.startPoint, toPoint(e)),
+    });
   };
 
   const handlePointerUp = (e: PointerEvent) => {
@@ -151,7 +154,11 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
       const point = toPoint(e);
       if (selected.wall) {
         const { wall, t } = toWall(point);
-        editor.onMove(selected.instanceId, { x: Math.round(t - w / 2), y: 0, wall });
+        editor.onMove(selected.instanceId, {
+          x: Math.round(t - w / 2),
+          y: 0,
+          wall,
+        });
       } else {
         const cell = toFloor(point);
         editor.onMove(selected.instanceId, {
@@ -212,7 +219,14 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
       hasItemsOnTop && catalog?.surface !== undefined
         ? catalog.surface
         : getModelHeight(item.furnitureId);
-    return { x0: item.x, x1: item.x + w, y0: item.y, y1: item.y + d, z0, z1: z0 + height };
+    return {
+      x0: item.x,
+      x1: item.x + w,
+      y0: item.y,
+      y1: item.y + d,
+      z0,
+      z1: z0 + height,
+    };
   };
 
   const inLayer = (...layers: string[]) =>
@@ -246,7 +260,12 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
       points = polygon([at(x, z1), at(x + w, z1), at(x + w, z0), at(x, z0)]);
     } else {
       const z = getElevation(item, placed);
-      points = polygon([[x, y, z], [x + w, y, z], [x + w, y + d, z], [x, y + d, z]]);
+      points = polygon([
+        [x, y, z],
+        [x + w, y, z],
+        [x + w, y + d, z],
+        [x, y + d, z],
+      ]);
     }
     return (
       <polygon
@@ -287,6 +306,7 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
         floor={getRoomStyle('floor', room.floorStyleId, tier)}
       />
 
+      <Pet tier={tier} placed={placed} />
       {drawOrder.map((item) => {
         const name = getFurnitureById(item.furnitureId)?.name ?? '가구';
         const isSelected = item.instanceId === selectedId;
@@ -298,7 +318,9 @@ export function IsometricRoom({ room, maxWidth, editor }: IsometricRoomProps) {
             <g
               transform={getTransform(item)}
               opacity={
-                isDragging && drag?.item.instanceId === item.instanceId ? 0.8 : 1
+                isDragging && drag?.item.instanceId === item.instanceId
+                  ? 0.8
+                  : 1
               }
               {...(editor && {
                 'data-furniture': item.furnitureId,

@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @layer base {
   :root {
@@ -12,8 +12,16 @@
   body,
   #root {
     min-height: 100dvh;
-    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
-      "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-family:
+      'Pretendard Variable',
+      Pretendard,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      'Helvetica Neue',
+      Arial,
+      sans-serif;
     background-color: #f8fafc;
     color: #0f172a;
   }
@@ -52,4 +60,82 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  @apply mb-4 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700;
+  overflow-wrap: anywhere;
+}
+.panel :is(summary, h3) {
+  @apply font-bold text-slate-900;
+}
+.panel :is(summary, button, a) {
+  cursor: pointer;
+}
+.panel :is(button, input, select, a) {
+  @apply m-1 max-w-full rounded-lg border border-slate-200 p-2 text-xs;
+}
+.panel :is(button:hover, button[aria-pressed='true']) {
+  @apply bg-slate-800 text-white;
+}
+.panel input[type='number'] {
+  width: 5rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pet {
+    animation: rest 5s ease-in-out infinite;
+  }
+  @keyframes rest {
+    50% {
+      transform: scaleY(0.93);
+    }
+  }
+}
+.panel button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+html.dark {
+  color-scheme: dark;
+  --color-white: #192434;
+  --color-slate-50: #0c1421;
+  --color-slate-100: #233046;
+  --color-slate-200: #37465c;
+  --color-slate-300: #53667b;
+  --color-slate-400: #a2b4ca;
+  --color-slate-500: #b4c3d9;
+  --color-slate-600: #c6d3e3;
+  --color-slate-700: #dbe3ed;
+  --color-slate-800: #e1eaf6;
+  --color-slate-900: #f0f6ff;
+}
+html.dark :is(body, #root, .panel) {
+  background: #101929;
+  color: #e6edf8;
+}
+html.dark .panel :is(summary, h3) {
+  color: #f0f6ff;
+}
+html.dark .panel button:hover,
+html.dark .panel button[aria-pressed='true'] {
+  background: #334966;
+}
+:focus-visible {
+  outline: 2px solid #4684d8;
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  button,
+  summary {
+    min-height: 42px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }

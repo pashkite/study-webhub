@@ -1,0 +1,68 @@
+{
+  "original_16780": {
+    "영문 순서·내용 일치": 16602,
+    "검색 전용 표기": 35,
+    "영문 원본 교체": 143
+  },
+  "extended": {
+    "영문 순서·내용 일치": 16636,
+    "검색 전용 표기": 35,
+    "영문 원본 교체": 143
+  },
+  "readings": {
+    "일치": 22452,
+    "가나 교체": 32,
+    "원본 읽기 교체": 2,
+    "미검수": 1110
+  },
+  "JMdict": {
+    "영문 순서·내용 일치": 16636,
+    "검색 전용 표기": 55,
+    "영문 원본 교체": 143,
+    "영문 원본 재구성": 5652,
+    "쌍 미확인": 1067,
+    "복수 ID": 43
+  },
+  "jm_released": 22431,
+  "next": {
+    "검색 전용 표기": "ja-dict-00012",
+    "복수 ID": "ja-5607",
+    "쌍 미확인": "ja-002",
+    "IPA 차이": "en-302",
+    "영어 확장": "en-dict-00001",
+    "한자": "08772"
+  },
+  "KANJIDIC2": {
+    "원본 재구성": 2692,
+    "영문판 미등재": 2
+  },
+  "kanji_matches": [
+    2098,
+    2571
+  ],
+  "sha256": "d6e60a4e5cdb44438ea76777f19f39dccb6005ced10b71d7d960827f7ef474da",
+  "released": 25123,
+  "held": 22443,
+  "new_cards_held": 1582,
+  "references": {
+    "ipa-dict-LICENSE": "2c6a7e4c71f834a8fc0114fa4f65ca85e80bc4b4dc7ed08746963a09a7b0d177",
+    "ipa-dict-README.md": "7251a8159f6d1d1a981ae5e79e616e3c7181950c1b6023042a727056a47e87a0",
+    "ipa-dict-en_US.txt": "2af6f154a5c363275f052d1f85acedef38ed185ca9745aa4314be77f6b70de67",
+    "kengdic-README.md": "7f2d425989ccb37179f2649154cf89b35ec5717d9d9a68866011ad5a2586e166",
+    "kengdic-kengdic.tsv": "d23236d5676f506514721e605534647ba4735a85bbb76b9e12d1ec067b8cfdb4"
+  },
+  "en_extension_matches": [
+    17928,
+    5313
+  ],
+  "en_matches": [
+    19828,
+    5556
+  ],
+  "en_both": 5502,
+  "legacy": {
+    "rows": 400,
+    "reading_matches": 260,
+    "overlap": 243
+  }
+}

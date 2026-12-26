@@ -5,7 +5,10 @@ import { isPrivacyPolicyReady } from './lib/privacyConfig';
 import { HomePage } from './pages/HomePage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { ReviewSessionPage } from './pages/ReviewSessionPage';
-import { RoomPage } from './pages/RoomPage';
+import { lazy, Suspense } from 'react';
+const RoomPage = lazy(async () => ({
+  default: (await import('./pages/RoomPage')).RoomPage,
+}));
 import { SettingsPage } from './pages/SettingsPage';
 import { StatsPage } from './pages/StatsPage';
 import { StudyBlockPage } from './pages/StudyBlockPage';
@@ -25,7 +28,14 @@ export default function App() {
                 path="/study/:subjectId/:blockId"
                 element={<StudyBlockPage />}
               />
-              <Route path="/room" element={<RoomPage />} />
+              <Route
+                path="/room"
+                element={
+                  <Suspense fallback={<p role="status">방을 불러오는 중…</p>}>
+                    <RoomPage />
+                  </Suspense>
+                }
+              />
               <Route path="/stats" element={<StatsPage />} />
               <Route path="/settings" element={<SettingsPage />} />
               {isPrivacyPolicyReady && (

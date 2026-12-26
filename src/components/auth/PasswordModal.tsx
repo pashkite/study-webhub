@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { ModalDialog } from '../ui/ModalDialog';
 
 const INPUT_CLASS =

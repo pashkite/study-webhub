@@ -1,26 +1,35 @@
+import { CardSource } from '../blocks/flashcard/CardSource';
+import { useClock, useCardKeys } from '../core/useClock';
 import { ArrowLeft, CheckCircle2, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getTodayKey } from '../core/date';
 import { calculateNextIntervalDays, getDueCards } from '../core/srs';
 import type { SrsRating } from '../core/types';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 import { getLanguageMeta } from '../subjects/registry';
 
 export function ReviewSessionPage() {
   const { data, reviewFlashcard } = useApp();
-  const today = getTodayKey();
+  const now = useClock();
+  const today = getTodayKey(new Date(now));
 
   const dueCards = useMemo(
-    () => getDueCards(data.flashcards, today),
-    [data.flashcards, today]
+    () => getDueCards(data.flashcards, today, now),
+    [data.flashcards, today, now]
   );
 
   const [flipped, setFlipped] = useState(false);
   const [showReading, setShowReading] = useState(
     data.profile.showReadingByDefault
   );
-  const [completedCount, setCompletedCount] = useState(0);
+  const [baseline] = useState(() =>
+    data.flashcards.reduce((n, c) => n + c.reviewCount, 0)
+  );
+  const completedCount = Math.max(
+    0,
+    data.flashcards.reduce((n, c) => n + c.reviewCount, 0) - baseline
+  );
 
   const currentCard = dueCards[0] ?? null;
   const currentSubject = currentCard
@@ -31,9 +40,9 @@ export function ReviewSessionPage() {
     if (!currentCard) return;
     reviewFlashcard(currentCard.id, rating);
     setFlipped(false);
-    setCompletedCount((c) => c + 1);
   };
 
+  useCardKeys(!!currentCard, flipped, () => setFlipped(!flipped), handleRate);
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <div className="flex items-center justify-between">
@@ -46,7 +55,9 @@ export function ReviewSessionPage() {
             <ArrowLeft className="h-4 w-4" />
           </Link>
           <div>
-            <h1 className="text-lg font-bold text-slate-900">오늘의 통합 복습</h1>
+            <h1 className="text-lg font-bold text-slate-900">
+              오늘의 통합 복습
+            </h1>
             <p className="text-xs text-slate-500">
               남은 카드 {dueCards.length}장 · 이번 세션 완료 {completedCount}장
             </p>
@@ -148,6 +159,7 @@ export function ReviewSessionPage() {
             )}
           </button>
 
+          {flipped && <CardSource value={currentCard.attribution} />}
           {flipped ? (
             <div className="grid grid-cols-3 gap-2.5">
               <button
@@ -156,9 +168,7 @@ export function ReviewSessionPage() {
                 className="flex flex-col items-center rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-3 text-rose-700 hover:bg-rose-100"
               >
                 <span className="text-sm font-semibold">모름</span>
-                <span className="mt-0.5 text-[11px]">
-                  {calculateNextIntervalDays(currentCard.intervalDays, 'unknown')}일 후
-                </span>
+                <span className="mt-0.5 text-[11px]">10분 후</span>
               </button>
               <button
                 type="button"
@@ -167,7 +177,8 @@ export function ReviewSessionPage() {
               >
                 <span className="text-sm font-semibold">애매함</span>
                 <span className="mt-0.5 text-[11px]">
-                  {calculateNextIntervalDays(currentCard.intervalDays, 'fuzzy')}일 후
+                  {calculateNextIntervalDays(currentCard.intervalDays, 'fuzzy')}
+                  일 후
                 </span>
               </button>
               <button
@@ -177,7 +188,8 @@ export function ReviewSessionPage() {
               >
                 <span className="text-sm font-semibold">알겠음</span>
                 <span className="mt-0.5 text-[11px]">
-                  {calculateNextIntervalDays(currentCard.intervalDays, 'know')}일 후
+                  {calculateNextIntervalDays(currentCard.intervalDays, 'know')}
+                  일 후
                 </span>
               </button>
             </div>

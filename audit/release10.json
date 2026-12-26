@@ -1,0 +1,48 @@
+{
+  "inputs": {
+    "pool.tsv": "f81fc08c87359d932144e5f8dae1a3833e1b75f0f9e3186d87de167ea506cf41",
+    "links.tsv": "0c1b9f7ed989fa9d6ed46ba0e7c63cb5cba2d71cfeddc9e341cc89bc3322364c",
+    "../private/up/k.zip": "5017ea93c0f911ad5b7b4b143d3415973aad5b87eb3af09700a78d43197e2c9c",
+    "../seven/hanja.txt": "b1004034589f1357daaea3534a6136f6b5ef825afa8779886b20f0b7908bbe3b",
+    "../six/unicodetools-kHangul.txt": "374ef9eab92e6030bdaf25511556b352e2d62683410963fbad8b780b067b0300",
+    "../six/unicodetools-kDefinition.txt": "6da33a68b78fdc047a5ee9523ef6f07a6bdc32f76eede1949b4551099537660e"
+  },
+  "pool": {
+    "added": 149,
+    "pos-review": 60,
+    "usage-review": 123,
+    "polysemy-review": 188
+  },
+  "relation": {
+    "exact": 1850,
+    "supplement": 840,
+    "different": 1257,
+    "multiple": 532,
+    "spacing": 7
+  },
+  "words": {
+    "prior-key": 1741,
+    "no-exact": 1793,
+    "added": 149,
+    "pos-review": 60,
+    "multiple-current": 310,
+    "usage-review": 123,
+    "polysemy-review": 188,
+    "cp9": 111,
+    "no-built-key": 11
+  },
+  "senseMatches": 2565,
+  "uniqueNikl": 5758,
+  "hanja": {
+    "definition-hold": 351,
+    "added": 47,
+    "prior": 136,
+    "reading-hold": 87,
+    "review": 363
+  },
+  "release": {
+    "index.html": "84151919fb5553305bd7c584a4c5ed938e90cb391562d860d46c9ce632b7fd54",
+    "nikl10.tsv": "17eff0c5939311ab96a5fa27db7701a30328691ec80400b2d18241522bff11e3",
+    "hun10.tsv": "c090d767735d058ae82285ed852dfb1ff800c466bbd148406df08ffdb6d93552"
+  }
+}

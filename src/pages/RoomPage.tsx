@@ -1,3 +1,4 @@
+import { RoomExtras } from '../room/RoomExtras';
 import {
   ArrowUpRight,
   Coins,
@@ -21,14 +22,14 @@ import {
   getHouseTier,
   getNextHouseTier,
 } from '../room/houseTiers';
-import { countOwned, countPlaced } from '../room/layout';
+import { countOwned, countPlaced, findFreeSpot } from '../room/layout';
 import {
   DEFAULT_STYLE_ID,
   getStylesOfKind,
   type RoomStyle,
   type RoomStyleKind,
 } from '../room/roomStyles';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 
 type RoomTab = 'inventory' | 'style' | 'shop';
 
@@ -87,14 +88,20 @@ export function RoomPage() {
     room.ownedFurnitureIds.includes(item.id)
   );
   const shopItems = FURNITURE_CATALOG.filter(
-    (item) => category === 'all' || item.category === category
+    (item) =>
+      item.price > 0 && (category === 'all' || item.category === category)
   );
 
   const selected = room.placed.find((p) => p.instanceId === selectedId);
   const selectedItem = selected && getFurnitureById(selected.furnitureId);
 
+  const [previewId, preview] = useState('');
+  const spot = previewId
+    ? findFreeSpot(previewId, 'preview', room.placed, tier)
+    : null;
   const displayedRoom = {
     ...room,
+    placed: spot ? [...room.placed, spot] : room.placed,
     ...(previewStyle?.kind === 'wall' && { wallStyleId: previewStyle.id }),
     ...(previewStyle?.kind === 'floor' && { floorStyleId: previewStyle.id }),
   };
@@ -115,6 +122,7 @@ export function RoomPage() {
   };
 
   const changeTab = (nextTab: RoomTab) => {
+    preview('');
     setTab(nextTab);
     setSelectedId(null);
     setPreviewStyle(null);
@@ -142,6 +150,7 @@ export function RoomPage() {
 
   return (
     <div className="space-y-6">
+      <RoomExtras />
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -164,15 +173,28 @@ export function RoomPage() {
           className="scroll-mt-16 rounded-2xl border border-slate-200 bg-white p-3 sm:p-5 lg:col-span-7"
         >
           <div className="rounded-xl bg-gradient-to-b from-[#EEF2FA] to-[#E1E7F3] px-2 py-3 sm:p-5">
+            {previewId && (
+              <p className="text-sm">
+                {getFurnitureById(previewId)?.name} ·{' '}
+                {spot ? '배치 미리보기' : '빈자리가 없어 구매 시 보관됩니다.'}{' '}
+                <button className="underline" onClick={() => preview('')}>
+                  미리보기 닫기
+                </button>
+              </p>
+            )}
             <IsometricRoom
               room={displayedRoom}
               maxWidth={620}
-              editor={{
-                selectedId,
-                onSelect: setSelectedId,
-                onMove: moveFurniture,
-                onRotate: rotateFurniture,
-              }}
+              editor={
+                previewId
+                  ? undefined
+                  : {
+                      selectedId,
+                      onSelect: setSelectedId,
+                      onMove: moveFurniture,
+                      onRotate: rotateFurniture,
+                    }
+              }
             />
           </div>
 
@@ -222,8 +244,8 @@ export function RoomPage() {
               </>
             ) : (
               <p className="text-xs text-slate-500">
-                가구를 끌어서 옮기거나, 눌러서 돌리고 보관할 수 있어요. 소품은 책상
-                위에 올려 보세요.
+                가구를 끌어서 옮기거나, 눌러서 돌리고 보관할 수 있어요. 소품은
+                책상 위에 올려 보세요.
               </p>
             )}
           </div>
@@ -253,36 +275,39 @@ export function RoomPage() {
             {tab === 'inventory' && (
               <div className="grid grid-cols-3 gap-2">
                 {ownedItems.map((item) => {
-                const stored =
-                  countOwned(room, item.id) - countPlaced(room, item.id);
-                const isSelected = selected?.furnitureId === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={isSelected}
-                    onClick={() => selectFromList(item.id)}
-                    className={`flex flex-col items-center rounded-xl border px-1.5 py-2.5 text-center transition-colors ${
-                      isSelected
-                        ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <PixelFurniture furnitureId={item.id} className="h-16 w-16" />
-                    <p className="mt-1 text-[11px] leading-tight font-semibold text-slate-900">
-                      {item.name}
-                    </p>
-                    <span
-                      className={`mt-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                        stored > 0
-                          ? 'bg-amber-50 text-amber-700'
-                          : 'bg-emerald-50 text-emerald-700'
+                  const stored =
+                    countOwned(room, item.id) - countPlaced(room, item.id);
+                  const isSelected = selected?.furnitureId === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() => selectFromList(item.id)}
+                      className={`flex flex-col items-center rounded-xl border px-1.5 py-2.5 text-center transition-colors ${
+                        isSelected
+                          ? 'border-blue-500 bg-blue-50/50 ring-1 ring-blue-500'
+                          : 'border-slate-200 bg-white hover:bg-slate-50'
                       }`}
                     >
-                      {stored > 0 ? `보관 중 ${stored}개` : '배치됨'}
-                    </span>
-                  </button>
-                );
+                      <PixelFurniture
+                        furnitureId={item.id}
+                        className="h-16 w-16"
+                      />
+                      <p className="mt-1 text-[11px] leading-tight font-semibold text-slate-900">
+                        {item.name}
+                      </p>
+                      <span
+                        className={`mt-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                          stored > 0
+                            ? 'bg-amber-50 text-amber-700'
+                            : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        {stored > 0 ? `보관 중 ${stored}개` : '배치됨'}
+                      </span>
+                    </button>
+                  );
                 })}
               </div>
             )}
@@ -340,7 +365,9 @@ export function RoomPage() {
                 {previewStyle ? (
                   <div className="flex items-center justify-between gap-3 rounded-xl bg-blue-50 px-3 py-2.5">
                     <p className="text-xs text-blue-900">
-                      <strong className="font-semibold">{previewStyle.name}</strong>{' '}
+                      <strong className="font-semibold">
+                        {previewStyle.name}
+                      </strong>{' '}
                       미리보기 중
                     </p>
                     <button
@@ -390,7 +417,10 @@ export function RoomPage() {
                         className="flex flex-col rounded-xl border border-slate-200 p-3"
                       >
                         <div className="flex justify-center rounded-lg bg-slate-50 py-1.5">
-                          <PixelFurniture furnitureId={item.id} className="h-20 w-20" />
+                          <PixelFurniture
+                            furnitureId={item.id}
+                            className="h-20 w-20"
+                          />
                         </div>
                         <p className="mt-2 text-xs font-semibold text-slate-900">
                           {item.name}
@@ -404,14 +434,26 @@ export function RoomPage() {
                           {item.description}
                         </p>
                         <button
-                            type="button"
-                            disabled={economy.coins < item.price}
-                            onClick={() => handleBuyFurniture(item.id)}
-                            aria-label={`${item.name} ${item.price.toLocaleString()} C에 구매`}
-                            className="rounded-lg bg-slate-800 py-1.5 text-xs font-semibold tabular-nums text-white transition-colors hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            {item.price.toLocaleString()} C
-                          </button>
+                          type="button"
+                          onClick={() => {
+                            preview(item.id);
+                            canvasRef.current?.scrollIntoView({
+                              block: 'nearest',
+                            });
+                          }}
+                          className="py-2 text-xs"
+                        >
+                          배치 미리보기
+                        </button>
+                        <button
+                          type="button"
+                          disabled={economy.coins < item.price}
+                          onClick={() => handleBuyFurniture(item.id)}
+                          aria-label={`${item.name} ${item.price.toLocaleString()} C에 구매`}
+                          className="rounded-lg bg-slate-800 py-1.5 text-xs font-semibold tabular-nums text-white transition-colors hover:bg-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          {item.price.toLocaleString()} C
+                        </button>
                       </div>
                     );
                   })}
@@ -425,7 +467,9 @@ export function RoomPage() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-medium text-slate-400">주거 업그레이드</p>
+              <p className="text-xs font-medium text-slate-400">
+                주거 업그레이드
+              </p>
               <h2 className="mt-0.5 text-base font-bold text-slate-900">
                 {nextTier
                   ? `다음 목표: ${nextTier.levelLabel} ${nextTier.name}`
@@ -449,7 +493,9 @@ export function RoomPage() {
           {nextTier && (
             <div className="mt-3 space-y-1.5">
               <div className="flex justify-between text-xs text-slate-500">
-                <span>{nextTier.name}까지 {progressPercent}%</span>
+                <span>
+                  {nextTier.name}까지 {progressPercent}%
+                </span>
                 <span className="tabular-nums">
                   {economy.coins.toLocaleString()} /{' '}
                   {nextTier.upgradeCost.toLocaleString()} C

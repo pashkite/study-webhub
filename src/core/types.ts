@@ -25,7 +25,9 @@ export interface FlashcardItem {
   reading?: string; // English IPA or Japanese furigana
   back: string;
   example?: string;
-  intervalDays: number; // 0, 1, 3, 7, 14
+  attribution?: string;
+  intervalDays: number;
+  dueAt?: string;
   nextReviewDate: string; // YYYY-MM-DD
   reviewCount: number;
   createdAt: string; // ISO string
@@ -58,10 +60,7 @@ export interface QuizRecord {
 }
 
 export type RewardEventType =
-  | 'flashcard_review'
-  | 'note_save'
-  | 'quiz_complete'
-  | 'pomodoro_complete';
+  'flashcard_review' | 'note_save' | 'quiz_complete' | 'pomodoro_complete';
 
 export interface RewardEvent {
   type: RewardEventType;
@@ -112,11 +111,14 @@ export interface RoomState {
 }
 
 export interface UserProfile {
+  theme?: 'dark' | 'light' | 'system';
   name: string;
   showReadingByDefault: boolean;
 }
 
 export interface StudyAppData {
+  modified?: string;
+  progress?: Progress;
   subjects: SubjectConfig[];
   flashcards: FlashcardItem[];
   notes: NoteItem[];
@@ -125,4 +127,39 @@ export interface StudyAppData {
   economy: EconomyState;
   room: RoomState;
   profile: UserProfile;
+}
+
+export interface Answer {
+  id: string;
+  subjectId: string;
+  blockId: string;
+  day: string;
+  choice: string;
+  correct: boolean;
+}
+export interface Exam {
+  start: number;
+  end: number;
+  index: number;
+  questions: QuizQuestion[];
+  picks: number[];
+  flags: boolean[];
+}
+export interface Progress {
+  answers?: Answer[];
+  exam?: Exam;
+  results?: {
+    day: string;
+    subjectId: string;
+    blockId: string;
+    score: number;
+    seconds: number;
+  }[];
+  sessions?: { subjectId: string; day: string; minutes: number }[];
+  goals?: { name: string; date: string; count: number }[];
+  minutes?: number;
+  target?: number;
+  pet?: boolean;
+  presets?: { name: string; tier: number; placed: PlacedFurniture[] }[];
+  claims?: string[];
 }

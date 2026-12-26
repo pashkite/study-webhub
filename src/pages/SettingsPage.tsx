@@ -19,7 +19,7 @@ import { BackupSection } from '../components/settings/BackupSection';
 import { InstallSection } from '../components/settings/InstallSection';
 import { isPrivacyPolicyReady } from '../lib/privacyConfig';
 import { getRuntimePlatform, isNativePlatform } from '../lib/native';
-import { useApp } from '../store/AppContext';
+import { useApp } from '../store/useApp';
 import { DEFAULT_PROFILE_NAME } from '../subjects/registry';
 
 function formatSyncTime(iso: string | null): string {
@@ -76,7 +76,9 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">설정</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          설정
+        </h1>
         <p className="mt-0.5 text-xs text-slate-500">
           학습 환경, 클라우드 동기화 계정 및 저장소 데이터를 관리합니다.
         </p>
@@ -130,7 +132,9 @@ export function SettingsPage() {
           <div className="space-y-3">
             <div className="rounded-xl bg-slate-50 p-3 text-xs">
               <p className="text-slate-400">로그인된 계정</p>
-              <p className="mt-0.5 font-semibold text-slate-800">{user.email}</p>
+              <p className="mt-0.5 font-semibold text-slate-800">
+                {user.email}
+              </p>
               <p className="mt-1 text-[11px] text-slate-500">
                 마지막 동기화: {formatSyncTime(lastSyncedAt)}
               </p>
@@ -203,7 +207,9 @@ export function SettingsPage() {
 
       {/* Profile & Learning Preferences */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-        <h2 className="text-sm font-bold text-slate-900">프로필 및 학습 기본값</h2>
+        <h2 className="text-sm font-bold text-slate-900">
+          프로필 및 학습 기본값
+        </h2>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <div className="flex-1">
@@ -220,7 +226,9 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => {
-              updateProfile({ name: displayName.trim() || DEFAULT_PROFILE_NAME });
+              updateProfile({
+                name: displayName.trim() || DEFAULT_PROFILE_NAME,
+              });
               setDraftName(null);
             }}
             className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-900"
@@ -261,7 +269,8 @@ export function SettingsPage() {
           <div className="rounded-xl bg-slate-50 p-3">
             <dt className="text-slate-400">실행 플랫폼</dt>
             <dd className="mt-1 font-semibold text-slate-800">
-              {platform.toUpperCase()} ({native ? 'Capacitor Native' : 'Web Browser'})
+              {platform.toUpperCase()} (
+              {native ? 'Capacitor Native' : 'Web Browser'})
             </dd>
           </div>
           <div className="rounded-xl bg-slate-50 p-3">
@@ -282,7 +291,9 @@ export function SettingsPage() {
       {/* Reset Data */}
       <section className="flex items-center justify-between gap-4 rounded-2xl border border-rose-200 bg-rose-50/40 p-5">
         <div>
-          <h2 className="text-sm font-bold text-rose-900">학습 데이터 초기화</h2>
+          <h2 className="text-sm font-bold text-rose-900">
+            학습 데이터 초기화
+          </h2>
           <p className="mt-0.5 text-xs text-rose-700/80">
             과목, 카드, 노트, 퀴즈, 코인, 방을 모두 지우고 처음부터 시작합니다.
           </p>

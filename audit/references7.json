@@ -1,0 +1,34 @@
+{
+  "ko.sqlite": {
+    "url": "https://raw.githubusercontent.com/kut7728/Kanjiyomi/f0c284fbe7eee508d69771cf7bf75334035d4fc4/Kanjiyomi/Resources/korean.sqlite",
+    "sha256": "4148d7b9b6b025e223249e187d12b4ece3dea8528d93750e949fea0d479c0e58"
+  },
+  "jlpt.json": {
+    "url": "https://raw.githubusercontent.com/Roohyeon/JLPT-2-/7b585d02de4a1227d1e0533c3bba81bf36264dad/data/jlpt-dictionary.json",
+    "sha256": "9956d678b69c2ac2848691609f1f904992f9d4a2de3a357980cb08de87a2e19e"
+  },
+  "en.jsonl": {
+    "url": "https://raw.githubusercontent.com/sny7641-lang/Sisico/5d2f658bf7bec007eda6211c593ae0c78bec8428/data/dictionary/kowiktionary_en.jsonl",
+    "sha256": "416bf08de894e79ee845c5f1f48c573da540b41aa5e78b0000db8f415b920f5c"
+  },
+  "tr.jsonl": {
+    "url": "https://raw.githubusercontent.com/sny7641-lang/Sisico/5d2f658bf7bec007eda6211c593ae0c78bec8428/data/dictionary/wiktionary_en_ko.jsonl",
+    "sha256": "c70e132baeb6fe57972c42c6ddd13faeaba4cb4c42992f8e7ac46a9445daf9cc"
+  },
+  "manifest.json": {
+    "url": "https://github.com/tinyrack-net/dictionary/releases/download/v2026.12.21.18/manifest.json",
+    "sha256": "c48a0b21e0dcef470bd32df9fc7fbc7398f18d4486854927dd90d29d6e447193"
+  },
+  "wiktionary-en-ko-stardict.zip": {
+    "url": "https://github.com/tinyrack-net/dictionary/releases/download/v2026.12.21.18/wiktionary-en-ko-stardict.zip",
+    "sha256": "bd2a583cdc498eabcf3775cfc9be0090b8d71d67f044c04ec61fdf8a40da40b7"
+  },
+  "hanja.txt": {
+    "url": "https://raw.githubusercontent.com/libhangul/libhangul/7aa71a1477093f8e26598e702bb74a08d880bf51/data/hanja/hanja.txt",
+    "sha256": "b1004034589f1357daaea3534a6136f6b5ef825afa8779886b20f0b7908bbe3b"
+  },
+  "CC-BY-SA-4.0.md": {
+    "url": "https://raw.githubusercontent.com/spdx/license-list-data/8ef412df51e71cd92dafdf837676973375627222/text/CC-BY-SA-4.0.txt",
+    "sha256": "cde7883b9050a1104f4ac19a1572aafd6e5d7323b68351aaf51fbf4beba54966"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "snapshot": {
+    "source.krdict.date": "2026-09-19",
+    "source.krdict.license": "CC BY-SA 2.0 KR",
+    "source.krdict.license_url": "https://krdict.korean.go.kr/kor/kboardPolicy/copyRightTermsInfo",
+    "source.krdict.rights_holder": "국립국어원",
+    "source.krdict.sha256": "f9c1b9309afe66429a92cca1b2c426db25ec809d04103aca74c3a23859280df6",
+    "source.krdict.url": "https://krdict.korean.go.kr/dicBatchDownload?seq=217"
+  },
+  "counts": {
+    "matched": 6320,
+    "single": 3899,
+    "same_wiki": 121,
+    "same_existing": 19
+  },
+  "reasons": {
+    "표기·읽기 대응 없음": 17276,
+    "위키 단일 뜻·읽기 미일치": 3778,
+    "복수 뜻 또는 원문 불명": 2421,
+    "다의·용법·기존 수록": 6,
+    "선별": 13,
+    "기존 뜻 미일치": 102
+  },
+  "next_id": "ja-815",
+  "release": {
+    "nikl-ja.tsv": "30ec876faf32210f3ee151b8a22ed5096932ef7b76b2014876b24b8ab0ac88b6",
+    "index.html": "f9b2de76650aabed2da046dc4d20b8473dc8f9c50a0ef4b6ee285f616126014b"
+  }
+}

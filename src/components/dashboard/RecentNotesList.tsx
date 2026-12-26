@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { formatRelativeTimeKo } from '../../core/date';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getBlockRoute } from '../../subjects/registry';
 
 export function RecentNotesList() {
@@ -22,7 +22,9 @@ export function RecentNotesList() {
         ) : (
           <ul className="divide-y divide-slate-100">
             {recentNotes.map((note) => {
-              const subject = data.subjects.find((s) => s.id === note.subjectId);
+              const subject = data.subjects.find(
+                (s) => s.id === note.subjectId
+              );
               const href = `${getBlockRoute(note.subjectId, note.blockId)}?note=${encodeURIComponent(
                 note.id
               )}`;

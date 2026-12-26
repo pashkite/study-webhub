@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { ModalDialog } from '../../components/ui/ModalDialog';
-import { useApp } from '../../store/AppContext';
+import { useApp } from '../../store/useApp';
 import { getLanguageMeta } from '../../subjects/registry';
 
 interface AddCardModalProps {
@@ -10,7 +10,10 @@ interface AddCardModalProps {
   defaultBlockId?: string;
 }
 
-export function AddCardModal({
+export function AddCardModal(props: AddCardModalProps) {
+  return props.open ? <CardForm {...props} /> : null;
+}
+function CardForm({
   open,
   onClose,
   defaultSubjectId,
@@ -23,35 +26,24 @@ export function AddCardModal({
   );
 
   const resolveInitialSubject = () =>
-    defaultSubjectId &&
-    flashcardSubjects.some((s) => s.id === defaultSubjectId)
+    defaultSubjectId && flashcardSubjects.some((s) => s.id === defaultSubjectId)
       ? defaultSubjectId
-      : flashcardSubjects[0]?.id ?? '';
+      : (flashcardSubjects[0]?.id ?? '');
 
   const [subjectId, setSubjectId] = useState(resolveInitialSubject);
-  const [blockId, setBlockId] = useState(defaultBlockId ?? '');
+  const [blockId, setBlockId] = useState(() => {
+    const blocks =
+      flashcardSubjects
+        .find((s) => s.id === subjectId)
+        ?.blocks.filter((b) => b.type === 'flashcard') ?? [];
+    return (
+      blocks.find((b) => b.id === defaultBlockId)?.id ?? blocks[0]?.id ?? ''
+    );
+  });
   const [front, setFront] = useState('');
   const [reading, setReading] = useState('');
   const [back, setBack] = useState('');
   const [example, setExample] = useState('');
-
-  useEffect(() => {
-    if (!open) return;
-    const nextSubjectId = resolveInitialSubject();
-    setSubjectId(nextSubjectId);
-    const subj = data.subjects.find((s) => s.id === nextSubjectId);
-    const matchingBlock =
-      defaultBlockId &&
-      subj?.blocks.some((b) => b.id === defaultBlockId && b.type === 'flashcard')
-        ? defaultBlockId
-        : subj?.blocks.find((b) => b.type === 'flashcard')?.id ?? '';
-    setBlockId(matchingBlock);
-    setFront('');
-    setReading('');
-    setBack('');
-    setExample('');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, defaultSubjectId, defaultBlockId]);
 
   const currentSubject = data.subjects.find((s) => s.id === subjectId);
   const flashcardBlocks =
